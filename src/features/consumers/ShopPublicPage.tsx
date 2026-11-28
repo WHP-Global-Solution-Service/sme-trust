@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Lock, MapPin, MessageSquareWarning, QrCode } from 'lucide-react';
 import { useComplaintStore } from '@/stores';
@@ -10,12 +11,20 @@ import { DemoLabel, TrustSeal, VerdictPanel } from '@/components/common/Trust';
 import { ChannelButtons, NotFoundExplain } from './shared';
 import { PublicAssessmentCard } from '@/features/trust-assessment/components/AssessmentParts';
 import { PublicMarketplaceChannels } from '@/features/marketplace/components/PublicMarketplaceChannels';
+import { reportDemo } from '@/stores/demo';
+import { useDemoActive } from '@/components/layout/DemoController';
 
 /** Merchant Detail (Public) — ไม่แสดงข้อมูลผู้ร้องเรียนหรือหลักฐานส่วนตัว */
 export default function ShopPublicPage() {
   const { id } = useParams();
   const view = useMerchantView(id);
   const resolved = useComplaintStore((s) => s.items.filter((c) => c.merchantId === id && c.status === 'resolved').length);
+  const demoActive = useDemoActive();
+  const visible = !!view && isPublicMerchant(view.merchant);
+  // การสาธิตผู้บริโภค: บันทึกร้านที่เปิดดูจากผลการค้นหา
+  useEffect(() => {
+    if (visible && id) reportDemo('shop.view', id);
+  }, [visible, id]);
 
   if (!view || !isPublicMerchant(view.merchant))
     return (
@@ -28,7 +37,7 @@ export default function ShopPublicPage() {
   const { merchant: m, cert, verdict, level } = view;
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={m.shopName} subtitle={`${m.category} · ${m.province}`} back={{ to: '/directory', label: 'ทำเนียบร้านค้า' }} />
+      <PageHeader title={m.shopName} subtitle={`${m.category} · ${m.province}`} back={{ to: '/check', label: 'ค้นหาร้านค้า' }} />
       <div className="grid gap-4 md:grid-cols-[1fr_280px]">
         <div className="space-y-4">
           <VerdictPanel verdict={verdict} />
@@ -84,9 +93,11 @@ export default function ShopPublicPage() {
               ตรวจสอบใบรับรอง
             </LinkButton>
           )}
-          <LinkButton to={`/report?merchant=${m.id}`} variant="outline" icon={MessageSquareWarning} block>
-            แจ้งปัญหา (Report a Problem)
-          </LinkButton>
+          {!demoActive && (
+            <LinkButton to={`/report?merchant=${m.id}`} variant="outline" icon={MessageSquareWarning} block>
+              แจ้งปัญหา (Report a Problem)
+            </LinkButton>
+          )}
         </div>
       </div>
     </div>

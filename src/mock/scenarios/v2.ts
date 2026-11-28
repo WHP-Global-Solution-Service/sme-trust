@@ -24,6 +24,7 @@ import type { DemoCtx } from '@/stores/demo';
 import { attachImportedMarketplaces, changeRequestDraftKey, decideAssessment, importFlowKey, latestAssessment, profileDraftKey, runAssessment, submitAssessment } from '@/stores/workflowsV2';
 import { PLATFORMS } from '@/features/marketplace/data/platforms';
 import { BAND_LABEL, DECISION_LABEL } from '@/features/trust-assessment/labels';
+import { BADGE_STATUS } from '@/features/automation/labels';
 import { currentCert } from '@/utils/trust';
 import { REGISTRATION_ROUTE_LABEL } from '@/features/automation/registration';
 import type { GateInput, ScenarioDef } from '@/demo/types';
@@ -80,6 +81,11 @@ const regLine = (c: DemoCtx) => {
   if (!d) return `สถานะ: ${REGISTRATION_STATUS[a.status].label}`;
   if (d.route === 'AUTO_PASS') return 'ระบบตรวจสอบอัตโนมัติ: ผ่าน (AUTO_PASS) — ลงทะเบียนร้านแล้วโดยไม่ต้องรอเจ้าหน้าที่ · การลงทะเบียนยังไม่ใช่ใบรับรองหรือ Badge';
   return `ระบบตรวจสอบอัตโนมัติ: ${REGISTRATION_ROUTE_LABEL[d.route]} (${d.route}) — ${d.reasons.join(' · ')}`;
+};
+/** ผลประเมินที่ระบบคำนวณจริงของร้าน (Trust Band + สถานะ Assessment Badge) — อ่านจาก Store ไม่คำนวณซ้ำ */
+const assessLine = (c: DemoCtx) => {
+  const b = useAssessmentBadgeStore.getState().items.find((x) => x.merchantId === c.merchantId);
+  return b ? `${BAND_LABEL[b.band].label} · ${BADGE_STATUS[b.status].label}` : 'ยังไม่มีผลประเมิน';
 };
 
 
@@ -216,7 +222,7 @@ export const v2Scenarios: ScenarioDef[] = [
     keyMessage: 'ร้านใหม่สมัครได้เร็วขึ้นโดยไม่ต้องกรอกข้อมูลซ้ำ — ระบบตรวจและผ่านการลงทะเบียนอัตโนมัติ เจ้าหน้าที่เข้ามาเฉพาะกรณีผิดปกติ',
     audience: ['merchant', 'consumer'],
     duration: '≈ 6 นาที',
-    caseNote: 'ใช้บัญชีตัวอย่าง OP-013 ซึ่งยืนยันตัวตนแล้วแต่ยังไม่มีร้านใน SME Trust · การผ่านการลงทะเบียนไม่ใช่ใบรับรอง — ใบรับรองทุกระดับยังต้องให้เจ้าหน้าที่อนุมัติ',
+    caseNote: 'ใช้บัญชีตัวอย่างที่ยืนยันตัวตนแล้วแต่ยังไม่มีร้านใน SME Trust · การผ่านการลงทะเบียนไม่ใช่ใบรับรอง — ใบรับรองทุกระดับยังต้องให้เจ้าหน้าที่อนุมัติ',
     nextCta: 'กลับสู่ Demo',
     prepare: () => {
       fixtureBranchClean(NEW_SHOP_OPERATOR);
@@ -232,17 +238,32 @@ export const v2Scenarios: ScenarioDef[] = [
       ocpb: 'ร้านปกติผ่านการลงทะเบียนอัตโนมัติ — เจ้าหน้าที่เห็นต้นฉบับเทียบกับข้อมูลที่แก้เฉพาะคำขอที่ระบบส่งตรวจ',
     },
     steps: [
-      { id: 's9a-home', role: 'merchant', route: () => '/m', title: 'ผู้ประกอบการรายใหม่ที่ขายบน Marketplace', instruction: (c) => `บัญชี "${operator(c.operatorId)?.name}" ยืนยันตัวตนแล้ว (Level 1) ยังไม่มีร้านใน SME Trust แต่มีร้านบน Shopee/Lazada (จำลอง)`, tip: 'ทุกขั้นต่อจากนี้ใช้ร้านค้าเดียวกันที่สร้างจากข้อมูล Marketplace (จำลอง)', nextLabel: 'ไปที่ลงทะเบียนร้านค้า' },
+      {
+        id: 's9a-type',
+        role: 'merchant',
+        route: () => '/m/register-shop',
+        title: 'เลือกประเภทผู้ประกอบการ',
+        instruction: (c) => `เลือกประเภทผู้ประกอบการ (คนไทย · ชาวต่างชาติ · นิติบุคคล) แล้วดูเอกสารที่ใช้ยืนยันตัวตนของแต่ละประเภท — การสาธิตนี้แนะนำ "คนไทย" ซึ่งตรงกับบัญชีตัวอย่าง "${operator(c.operatorId)?.name}" ที่ยืนยันตัวตนแล้ว`,
+        tip: 'เลขเอกสารยืนยันตัวตนใช้ตรวจสอบเท่านั้น — ไม่ใช้เป็นรหัสร้านค้าและไม่แสดงบนหน้าสาธารณะ (ต้นแบบนี้ใช้ข้อมูลจำลอง ไม่ต้องกรอกเลขจริง)',
+        result: 'ระบบแสดงเอกสารที่ต้องใช้ตามประเภทผู้ประกอบการ และใช้ประเภทนี้ในแบบฟอร์มลงทะเบียน',
+        gate: { check: (g) => !!sig(g, 'reg.opType'), hint: 'เลือกประเภทผู้ประกอบการ 1 ประเภท' },
+      },
       {
         id: 's9a-entry',
         role: 'merchant',
         route: () => '/m/register-shop',
-        title: 'เลือกวิธีลงทะเบียน',
-        instruction: 'เลือก "A. เชื่อมต่อร้านค้าจาก Marketplace" (ตัวเลือก B คือลงทะเบียนด้วยตนเองสำหรับร้านที่ไม่ได้ขายบนแพลตฟอร์มที่รองรับ — ดูได้ในกรณีพิเศษบนหน้า Demo)',
-        gate: { check: (g) => num(g, 'reg.flow') >= 0, hint: 'กด "A. เชื่อมต่อร้านค้าจาก Marketplace"' },
+        title: 'เลือกวิธีกรอกข้อมูลร้านค้า',
+        instruction: 'เลือก "A. เชื่อมต่อร้านค้าจาก Marketplace" เพื่อให้ระบบเติมข้อมูลร้านจาก Shopee/Lazada (จำลอง) — หรือ "B. กรอกข้อมูลด้วยตนเอง" สำหรับร้านที่ไม่ได้ขายบนแพลตฟอร์มที่รองรับ',
+        result: 'เมื่อเลือกเชื่อม Marketplace ระบบเปิดหน้าขออนุญาตเข้าถึงข้อมูลร้าน (จำลอง)',
+        gate: {
+          check: (g) => num(g, 'reg.flow') >= 0 && sig(g, 'reg.manual') !== true,
+          hint: 'กด "A. เชื่อมต่อร้านค้าจาก Marketplace"',
+          blocked: (g) => (sig(g, 'reg.manual') === true ? { reason: 'การกรอกข้อมูลด้วยตนเองสาธิตด้วยบัญชีตัวอย่างของร้านที่ไม่มีร้านบน Marketplace — ผลประเมินเป็นไปตามเงื่อนไขจริง (ข้อมูลยังไม่เพียงพอสำหรับ Badge) หรือกด "A. เชื่อมต่อร้านค้าจาก Marketplace" เพื่อสาธิตต่อในเส้นทางนี้', altScenario: 's9b' } : undefined),
+        },
       },
       {
         id: 's9a-authorize',
+        result: 'อนุญาตแล้ว — ระบบแสดงร้านค้าในบัญชี Marketplace (จำลอง) ให้เลือก',
         role: 'merchant',
         route: () => '/m/register-shop/marketplace',
         title: 'เลือก Marketplace และอนุญาตเข้าถึง (จำลอง)',
@@ -252,6 +273,7 @@ export const v2Scenarios: ScenarioDef[] = [
       },
       {
         id: 's9a-shop',
+        result: 'ระบบแสดงตัวอย่างข้อมูลต้นฉบับของร้านที่เลือก',
         role: 'merchant',
         route: () => '/m/register-shop/marketplace',
         title: 'เลือกร้านในบัญชี',
@@ -260,6 +282,7 @@ export const v2Scenarios: ScenarioDef[] = [
       },
       {
         id: 's9a-import',
+        result: 'ข้อมูลร้านถูกเติมลงแบบฟอร์มลงทะเบียน — ยังไม่ส่งคำขอ',
         role: 'merchant',
         route: () => '/m/register-shop/marketplace',
         title: 'ตรวจข้อมูลก่อนนำเข้า',
@@ -269,6 +292,7 @@ export const v2Scenarios: ScenarioDef[] = [
       },
       {
         id: 's9a-review',
+        result: 'ช่องที่แก้ไขแสดงข้อมูลต้นฉบับให้เทียบ',
         role: 'merchant',
         route: () => '/m/register-shop?from=import',
         title: 'ทบทวนข้อมูลที่นำเข้า (Auto-Fill)',
@@ -278,6 +302,7 @@ export const v2Scenarios: ScenarioDef[] = [
       },
       {
         id: 's9a-missing',
+        result: 'ข้อมูลครบ พร้อมตรวจสอบก่อนส่งคำขอ',
         role: 'merchant',
         route: () => '/m/register-shop?from=import',
         title: 'กรอกข้อมูลที่ขาดและแนบเอกสาร',
@@ -286,6 +311,7 @@ export const v2Scenarios: ScenarioDef[] = [
       },
       {
         id: 's9a-submit',
+        result: 'ส่งคำขอแล้ว — ระบบตรวจสอบอัตโนมัติทันที (ส่งได้ครั้งเดียว ไม่สร้างร้านซ้ำ)',
         role: 'merchant',
         route: () => '/m/register-shop?from=import',
         title: 'ตรวจสอบและส่งคำขอด้วยตนเอง',
@@ -301,9 +327,10 @@ export const v2Scenarios: ScenarioDef[] = [
         id: 's9a-auto',
         role: 'merchant',
         route: () => '/m/shop',
-        title: 'ระบบตรวจสอบอัตโนมัติ → ผ่านการลงทะเบียน',
-        instruction: (c) => `คำขอ ${c.applicationId}: ${regLine(c)}`,
-        tip: 'เจ้าหน้าที่เข้ามาเฉพาะกรณีพบความผิดปกติ เช่น เจ้าของร้านบน Marketplace ไม่ตรงกับผู้ยืนยันตัวตน (ดูได้ในกรณีพิเศษบนหน้า Demo)',
+        title: 'ผลการลงทะเบียน (ตรวจสอบอัตโนมัติ)',
+        instruction: 'ดูผลการตรวจสอบคำขอบนหน้าข้อมูลร้านค้า',
+        tip: 'เจ้าหน้าที่เข้ามาเฉพาะกรณีพบความผิดปกติ เช่น เจ้าของร้านบน Marketplace ไม่ตรงกับผู้ยืนยันตัวตน · การลงทะเบียนไม่ใช่ใบรับรอง — ไม่มีการออกใบรับรอง Level 2 อัตโนมัติ',
+        result: (c) => regLine(c),
         gate: { check: (g) => application(g.ctx.applicationId)?.status === 'approved', hint: 'คำขอยังไม่ผ่านอัตโนมัติ — ดูสิ่งที่ระบบแจ้งบนหน้านี้', blocked: registrationBlock },
       },
       {
@@ -313,16 +340,8 @@ export const v2Scenarios: ScenarioDef[] = [
         title: 'ประเมินความน่าเชื่อถืออัตโนมัติ',
         instruction: 'ระบบประเมินจากข้อมูลที่เชื่อมต่อทันทีหลังลงทะเบียน — Assessment Badge แสดงเฉพาะเมื่อผ่านเงื่อนไขการแสดง (ข้อมูลเพียงพอ ยืนยันตัวตนแล้ว ข้อมูลเป็นปัจจุบัน)',
         tip: 'แยกสถานะชัดเจน: ลงทะเบียนร้าน ≠ ผลประเมิน ≠ ใบรับรอง',
-        nextLabel: 'ดูในมุมผู้บริโภค',
-      },
-      {
-        id: 's9a-consumer',
-        role: 'consumer',
-        route: (c) => `/shop/${c.merchantId}`,
-        transition: 'ร้านลงทะเบียนและได้ผลประเมินอัตโนมัติแล้ว — ผู้บริโภคตรวจสอบร้านเดียวกัน',
-        title: 'ผู้บริโภคตรวจสอบ',
-        instruction: 'ผู้บริโภคเห็นผลตามสถานะจริง — Badge เมื่อผ่านเงื่อนไข หรือสถานะแทน Badge · ไม่เห็นคะแนนภายใน',
-        nextLabel: 'จบเส้นทางสมัครร้านใหม่',
+        result: (c) => assessLine(c),
+        nextLabel: 'จบการสาธิต',
       },
     ],
     summary: (c) => {

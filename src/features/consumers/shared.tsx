@@ -49,6 +49,40 @@ export function filterMerchants(list: PublicMerchant[], f: { q: string; category
   );
 }
 
+export interface MerchantQuery {
+  q: string;
+  category: string;
+  province: string;
+  status: string;
+}
+
+export interface SearchPage<T> {
+  items: T[];
+  total: number;
+  /** หน้าปัจจุบัน (เริ่มที่ 1 — ปรับให้อยู่ในช่วงที่มีข้อมูล) */
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  /** ลำดับรายการแรก/สุดท้ายของหน้านี้ (0 เมื่อไม่มีผลลัพธ์) */
+  from: number;
+  to: number;
+}
+
+/** แบ่งผลลัพธ์เป็นหน้า — รูปแบบผลลัพธ์เดียวกับที่ API แบบ Server-side Pagination จะคืน (items + total + page) */
+export function paginate<T>(list: T[], page: number, pageSize: number): SearchPage<T> {
+  const total = list.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pageCount);
+  const start = (p - 1) * pageSize;
+  const items = list.slice(start, start + pageSize);
+  return { items, total, page: p, pageCount, pageSize, from: total ? start + 1 : 0, to: start + items.length };
+}
+
+/** ค้นหาร้านค้าสาธารณะ: กรองตามคำค้น หมวดหมู่ จังหวัด และสถานะ แล้วแบ่งหน้า (ข้อมูลจำลองในเบราว์เซอร์ — อนาคตแทนด้วยการเรียก API ได้โดยไม่เปลี่ยนหน้าจอ) */
+export function searchMerchants(list: PublicMerchant[], f: MerchantQuery, page: number, pageSize: number): SearchPage<PublicMerchant> {
+  return paginate(filterMerchants(list, f), page, pageSize);
+}
+
 export function MerchantCard({ x }: { x: PublicMerchant }) {
   const m = x.merchant;
   const verified = m.channels.filter((c) => c.status === 'verified').length;

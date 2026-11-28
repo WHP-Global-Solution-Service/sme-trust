@@ -18,6 +18,7 @@ import { validateAdInput, AD_LEVEL_LABEL } from '@/features/ai-assistant/service
 import type { ContinuityIssue, GateInput, ScenarioDef, Track } from '@/demo/types';
 import { v2Scenarios } from './v2';
 import { automationScenarios } from './automation';
+import { consumerScenarios } from './consumer';
 import { fixtureAdChecker, fixtureBeforeSuspension, fixtureComplaintCase, fixtureWarningCaseStudy, operatorExists } from './fixtures';
 
 // ---------- ตัวช่วยอ่านข้อมูลธุรกิจ (อ่านอย่างเดียว) ----------
@@ -90,7 +91,7 @@ export const scenarios: ScenarioDef[] = [
     prepare: () => ({ operatorId: '', consumerId: 'CS-001', officerId: 'OF-001' }),
     exports: (c) => ({ operatorId: c.operatorId }),
     steps: [
-      { id: 's1-welcome', role: 'merchant', route: () => '/', title: 'หน้าเริ่มต้น', instruction: 'แนะนำแนวคิด SME Trust แล้วกด "ถัดไป" (หรือปุ่ม "ลงทะเบียนด้วยตนเอง")', tip: 'ผู้บริโภคตรวจสอบร้านได้จากหน้านี้โดยไม่ต้องสมัครสมาชิก', nextLabel: 'เริ่มลงทะเบียน' },
+      { id: 's1-welcome', role: 'merchant', route: () => '/about', title: 'หน้าเริ่มต้น', instruction: 'แนะนำแนวคิด SME Trust แล้วกด "ถัดไป" เพื่อเริ่มสมัครสมาชิก', tip: 'ผู้บริโภคตรวจสอบร้านได้จากหน้านี้โดยไม่ต้องสมัครสมาชิก', nextLabel: 'เริ่มลงทะเบียน' },
       { id: 's1-phone', role: 'merchant', route: () => '/register', title: 'กรอกเบอร์โทรศัพท์', instruction: 'กรอกเบอร์ เช่น 0891234567 ติ๊กยอมรับเงื่อนไข แล้วกด "ขอรหัส OTP"', gate: { check: (g) => num(g, 'register.step') >= 1, hint: 'กรอกเบอร์โทรและกด "ขอรหัส OTP"' } },
       { id: 's1-otp', role: 'merchant', route: () => '/register', title: 'ยืนยันรหัส OTP', instruction: 'กรอก OTP ที่แสดงในกล่องสีเหลือง แล้วกด "ยืนยัน" (ลองกรอกผิดเพื่อแสดงข้อความเตือน)', tip: 'ระบบจริงส่งทาง SMS — ระบบสาธิตแสดงรหัสบนจอ', gate: { check: (g) => num(g, 'register.step') >= 2, hint: 'กรอก OTP ให้ถูกต้องแล้วกด "ยืนยัน"' } },
       { id: 's1-profile', role: 'merchant', route: () => '/register', title: 'ข้อมูลเริ่มต้น', instruction: 'กรอกชื่อ นามสกุล อีเมล และจังหวัด (ข้อมูลสมมติ) แล้วกด "ถัดไป"', gate: { check: (g) => num(g, 'register.step') >= 3, hint: 'กรอกข้อมูลให้ครบแล้วกด "ถัดไป"' } },
@@ -607,7 +608,7 @@ function latestWarning(g: GateInput) {
 
 export { v2Scenarios };
 /** ทุก Scenario — v1 (1–8) ตามด้วย v2 (9–13 และเส้นทางทางเลือก) */
-export const allScenarios: ScenarioDef[] = [...scenarios, ...v2Scenarios, ...automationScenarios];
+export const allScenarios: ScenarioDef[] = [...scenarios, ...v2Scenarios, ...automationScenarios, ...consumerScenarios];
 export const findScenario = (id?: string) => allScenarios.find((s) => s.id === id);
 export const trackOf = (sc?: ScenarioDef): Track => sc?.track ?? 'v1';
 /** Scenario ทั้งหมดของชุด (รวมเส้นทางทางเลือก) */

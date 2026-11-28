@@ -48,22 +48,20 @@ async function submit9aExpectAutoPassToEnd(page: Page) {
   await next(page);
   await expect(page).toHaveURL(/\/m\/trust$/);
   expect((await store<{ merchantId: string }>(page, 'officer-tasks')).some((t) => t.merchantId === current.merchantId)).toBe(false);
-  await next(page, { expectTransition: true });
-  await expect(page).toHaveURL(new RegExp(`/shop/${current.merchantId}$`));
   await nextBtn(page).click();
   await expect(page).toHaveURL(/\/demo\/complete\/s9a$/);
   return current;
 }
 
-test('หน้า Demo: Primary Action เดียว · ขั้นตอน Demo หลัก · กรณีพิเศษ 3 · ส่วนเพิ่มเติมพับไว้ · ไม่มีเลข Scenario', async ({ page }) => {
+test('หน้าฟังก์ชันทั้งหมดของระบบ (สำหรับทีมงาน): Demo ผู้ประกอบการ · กรณีพิเศษ 3 · ส่วนเพิ่มเติมพับไว้ · ไม่มีเลข Scenario', async ({ page }) => {
   await fresh(page);
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await expect(page.getByRole('heading', { level: 1, name: 'ทดลองใช้งาน SME Trust' })).toBeVisible();
   await expect(page.getByTestId('main-cta')).toHaveCount(1);
   await expect(page.getByTestId('main-cta')).toHaveText(DEMO_TITLE.s9a);
   const flow = page.getByTestId('recommended-flow').getByRole('listitem');
   await expect(flow).toHaveCount(6);
-  for (const [i, t] of ['เชื่อมข้อมูลร้านค้า', 'ลงทะเบียน', 'ตรวจสอบอัตโนมัติ', 'ประเมินความน่าเชื่อถือ', 'แสดงผล Badge', 'ผู้บริโภคตรวจสอบ'].entries()) await expect(flow.nth(i)).toContainText(t);
+  for (const [i, t] of ['เลือกประเภทผู้ประกอบการ', 'เชื่อมข้อมูลร้านค้า', 'ลงทะเบียน', 'ตรวจสอบอัตโนมัติ', 'ประเมินความน่าเชื่อถือ', 'แสดงผล Badge'].entries()) await expect(flow.nth(i)).toContainText(t);
   await expect(page.getByTestId('main-journey').getByRole('button')).toHaveCount(0);
   await expect(cases(page).getByTestId('case-card')).toHaveCount(3);
   for (const id of ['s9b', 's15', 's6']) await expect(cases(page)).toContainText(DEMO_TITLE[id]);
@@ -80,15 +78,15 @@ test('หน้า Demo: Primary Action เดียว · ขั้นตอน
   expect(text).not.toMatch(/Scenario|Full Journey|\b9A\b|\b9B\b|\bv[12]\b/i);
 });
 
-test('Demo หลักจากหน้าแรกจนจบ: เชื่อมร้าน → ลงทะเบียน → AUTO_PASS → ประเมิน → Badge → ผู้บริโภคเห็นร้านเดียวกัน → จบการสาธิต (ไม่มีข้อมูลซ้ำ)', async ({ page }) => {
+test('ผู้ประกอบการจากหน้าแรกจนจบ: ประเภทผู้ประกอบการ → เชื่อมร้าน → ลงทะเบียน → AUTO_PASS → ประเมิน → Badge → จบการสาธิต (ไม่มีข้อมูลซ้ำ)', async ({ page }) => {
   test.setTimeout(300_000);
   const m = page.locator('main');
   await fresh(page);
-  // 1. หน้าแรก → Primary Action เดียว
-  await page.getByTestId('home-main-cta').click();
+  // 1. หน้าแรก → เลือก "ผู้ประกอบการ" → ทดลองใช้งาน
+  await page.getByTestId('choose-merchant').click();
   await expectDemoTitle(page, 's9a');
   await expectStep(page, 1);
-  await expect(page).toHaveURL(/\/m$/);
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
   expect(await sessionRole(page)).toBe('merchant');
   // 2–4. เชื่อมข้อมูลร้านค้า → ตรวจข้อมูล → ส่งคำขอ
   await connectAndImport(page);
@@ -116,14 +114,9 @@ test('Demo หลักจากหน้าแรกจนจบ: เชื่�
   expect(badge).toBeTruthy();
   await expect(m.getByTestId('automation-panel').getByTestId('assessment-badge')).toHaveAttribute('data-status', badge.status);
   expect((await store<{ merchantId: string }>(page, 'officer-tasks')).some((t) => t.merchantId === shop.id)).toBe(false);
-  // 7. ผู้บริโภคตรวจสอบร้านเดียวกัน
-  await next(page, { expectTransition: true });
-  await expectStep(page, 11);
-  await expect(page).toHaveURL(new RegExp(`/shop/${shop.id}$`));
-  expect(await sessionRole(page)).toBe('consumer');
-  await expect(m.getByRole('heading', { name: shop.shopName }).first()).toBeVisible();
-  await expect(m.getByTestId('public-badge')).toHaveAttribute('data-status', badge.status);
-  // 8. หน้าสรุป → จบการสาธิต
+  await expect(panel(page).getByTestId('step-result')).toContainText(/Band [A-D]|Insufficient/);
+  // 7. ขั้นสุดท้าย → หน้าสรุป → จบการสาธิต
+  await expect(nextBtn(page)).toContainText('จบการสาธิต');
   await nextBtn(page).click();
   await expect(page).toHaveURL(/\/demo\/complete\/s9a$/);
   await expect(page.getByText('สาธิตครบทุกขั้นแล้ว', { exact: true })).toBeVisible();
@@ -171,10 +164,13 @@ test('ไม่ลงทะเบียนซ้ำ: กดส่งซ้ำ ·
 test('ตัวควบคุมการสาธิต: ขั้น · URL · บทบาท · ถัดไป/ย้อนกลับ · Refresh · เริ่มเรื่องนี้ใหม่ · กลับมาสาธิตต่อ · กด CTA ซ้ำต้องยืนยัน', async ({ page }) => {
   await fresh(page);
   await open(page, '/demo');
-  await page.getByTestId('main-cta').click();
+  await page.getByTestId('choose-merchant').click();
   await expectDemoTitle(page, 's9a');
   await expectStep(page, 1);
-  await expect(page).toHaveURL(/\/m$/);
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
+  // ขั้น 1 ต้องเลือกประเภทผู้ประกอบการก่อน
+  await expect(nextBtn(page)).toBeDisabled();
+  await page.locator('main [data-operator-type="thai"]').click();
   await next(page);
   await expectStep(page, 2);
   await expect(page).toHaveURL(/\/m\/register-shop$/);
@@ -187,21 +183,22 @@ test('ตัวควบคุมการสาธิต: ขั้น · URL �
   await panel(page).getByRole('button', { name: 'เริ่มเรื่องนี้ใหม่' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'เริ่มใหม่' }).click();
   await expectStep(page, 1);
-  await expect(page).toHaveURL(/\/m$/);
-  // กลับหน้า Demo ระหว่างสาธิต → "สาธิตต่อ" กลับขั้นเดิม
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
+  // กลับหน้า Demo ระหว่างสาธิต → "ทำต่อ" กลับขั้นเดิม
+  await page.locator('main [data-operator-type="thai"]').click();
   await next(page);
   await panel(page).getByRole('link', { name: 'หน้า Demo' }).click();
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByTestId('demo-resume')).toContainText(DEMO_TITLE.s9a);
-  await page.getByTestId('demo-resume').getByRole('button', { name: 'สาธิตต่อ' }).click();
+  await page.getByTestId('demo-resume').getByRole('button', { name: 'ทำต่อ' }).click();
   await expectStep(page, 2);
-  // กด CTA ซ้ำระหว่างสาธิต → ต้องยืนยันก่อนเริ่มใหม่ (ไม่ล้างความคืบหน้าแบบเงียบ)
+  // กดทดลองใช้งานซ้ำระหว่างสาธิต → ต้องยืนยันก่อนเริ่มใหม่ (ไม่ล้างความคืบหน้าแบบเงียบ)
   await open(page, '/demo');
-  await page.getByTestId('main-cta').click();
+  await page.getByTestId('choose-merchant').click();
   await expect(page.getByRole('dialog')).toContainText('จะหยุด');
   await page.getByRole('dialog').getByRole('button', { name: 'เริ่มตั้งแต่ต้น' }).click();
   await expectStep(page, 1);
-  await expect(page).toHaveURL(/\/m$/);
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
 });
 
 test('ชื่อร้านไม่ตรงกับ Marketplace: ขั้น 6 ล็อกพร้อมเหตุผล → คืนชื่อร้าน → จบด้วย AUTO_PASS', async ({ page }) => {
@@ -265,11 +262,11 @@ test('ส่งคำขอด้วยชื่อร้านที่ไม�
   expect(await counts(page)).toEqual({ shops: 1, apps: 1, imports: 1 });
 });
 
-test('กรณีพิเศษและฟังก์ชันอื่นเปิดจากหน้า Demo ได้ · ปุ่มกรณีพิเศษจากขั้นที่ล็อก · กลับหน้า Demo ได้', async ({ page }) => {
+test('กรณีพิเศษและฟังก์ชันอื่นเปิดจากหน้าฟังก์ชันทั้งหมดได้ · ปุ่มกรณีพิเศษจากขั้นที่ล็อก · กลับหน้า Demo ได้', async ({ page }) => {
   test.setTimeout(240_000);
   await fresh(page);
   for (const id of ['s9b', 's15', 's6', 's4']) {
-    await open(page, '/demo');
+    await open(page, '/demo/all');
     await startDemoById(page, id);
     await expectStep(page, 1);
     await panel(page).getByRole('link', { name: 'หน้า Demo' }).click();
@@ -285,10 +282,10 @@ test('กรณีพิเศษและฟังก์ชันอื่น�
   await expectStep(page, 1);
 });
 
-test('ผลลัพธ์โดยตรง: Badge · ผลประเมิน · การตรวจสอบของผู้บริโภค · ร้านข้อมูลไม่พอ · คิวงานเจ้าหน้าที่ — ไม่เริ่ม Demo ใหม่ และไม่สร้างข้อมูลใหม่', async ({ page }) => {
+test('ผลลัพธ์โดยตรง (หน้าฟังก์ชันทั้งหมด): Badge · ผลประเมิน · การตรวจสอบของผู้บริโภค · ร้านข้อมูลไม่พอ · คิวงานเจ้าหน้าที่ — ไม่เริ่ม Demo ใหม่ และไม่สร้างข้อมูลใหม่', async ({ page }) => {
   test.setTimeout(240_000);
   await fresh(page);
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   const countsBefore = [(await store(page, 'assessment-badges')).length, (await store(page, 'trust-assessments')).length];
   await openResults(page);
   await results(page).getByRole('button', { name: 'ดู Badge ของร้านตัวอย่าง: Assessment Badge' }).click();
@@ -296,36 +293,37 @@ test('ผลลัพธ์โดยตรง: Badge · ผลประเมิ
   await expect(page.locator('main').getByTestId('public-badge')).toHaveAttribute('data-status', 'active');
   expect(await sessionRole(page)).toBe('consumer');
   expect((await demoState(page)).activeScenario).toBeFalsy();
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await openResults(page);
   await results(page).getByRole('button', { name: 'เปิดหน้าตรวจสอบร้านค้า: ผู้บริโภคตรวจสอบร้านค้า' }).click();
   await expect(page).toHaveURL(/\/check$/);
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await openResults(page);
   await results(page).getByRole('button', { name: 'ดูผลประเมินร้านตัวอย่าง: ผลประเมินความน่าเชื่อถือ' }).click();
   await expect(page).toHaveURL(/\/m\/trust$/);
   await expect(page.locator('main').getByTestId('automation-panel')).toBeVisible();
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await cases(page).getByRole('button', { name: `ดูร้านที่ข้อมูลยังไม่เพียงพอ: ${DEMO_TITLE.s9b}` }).click();
   await expect(page).toHaveURL(/\/shop\/M-002$/);
   await expect(page.locator('main').getByTestId('public-badge')).toHaveAttribute('data-status', 'insufficient');
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await cases(page).getByRole('button', { name: `เปิดคิวงานเจ้าหน้าที่: ${DEMO_TITLE.s15}` }).click();
   await expect(page).toHaveURL(/\/o\/exceptions$/);
   await expect(page.getByRole('heading', { level: 1, name: /Exception Queue/ })).toBeVisible();
   expect([(await store(page, 'assessment-badges')).length, (await store(page, 'trust-assessments')).length]).toEqual(countsBefore);
   // ระหว่างสาธิต: เปิดผลลัพธ์โดยตรง → หยุดชั่วคราว → "สาธิตต่อ" กลับขั้นเดิมด้วยบทบาทเดิม
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await page.getByTestId('main-cta').click();
   await expectDemoTitle(page, 's9a');
+  await page.locator('main [data-operator-type="thai"]').click();
   await next(page);
   await expectStep(page, 2);
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await openResults(page);
   await results(page).getByRole('button', { name: 'ดู Badge ของร้านตัวอย่าง: Assessment Badge' }).click();
   await expect(page).toHaveURL(/\/shop\/M-001$/);
   expect((await demoState(page)).status).toBe('paused');
-  await open(page, '/demo');
+  await open(page, '/demo/all');
   await page.getByTestId('demo-resume').getByRole('button', { name: 'สาธิตต่อ' }).click();
   await expectStep(page, 2);
   await expect(page).toHaveURL(/\/m\/register-shop$/);
@@ -337,10 +335,10 @@ test('URL เดิมที่ยกเลิกแล้ว Redirect ไปห
   for (const old of ['/demo/overview', '/demo/v2/summary']) {
     await open(page, old);
     await expect(page).toHaveURL(/\/demo$/);
-    await expect(page.getByTestId('main-cta')).toBeVisible();
+    await expect(page.getByTestId('choose-merchant')).toBeVisible();
   }
   await open(page, '/demo?track=v2');
-  await expect(page.getByTestId('main-cta')).toBeVisible();
+  await expect(page.getByTestId('choose-merchant')).toBeVisible();
   await page.evaluate(() => {
     const key = 'smetrust:v2:session';
     const cur = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":1}');
@@ -348,16 +346,18 @@ test('URL เดิมที่ยกเลิกแล้ว Redirect ไปห
   });
   await open(page, '/m/marketplace-app');
   await expect(page).toHaveURL(/\/m\/marketplace$/);
-  await open(page, '/demo');
-  const hrefs = await page.locator('a[href]').evaluateAll((as) => [...new Set(as.map((a) => (a as HTMLAnchorElement).href))]);
-  for (const h of hrefs) expect((await page.request.get(h)).status(), h).toBe(200);
+  for (const path of ['/demo', '/demo/all']) {
+    await open(page, path);
+    const hrefs = await page.locator('a[href]').evaluateAll((as) => [...new Set(as.map((a) => (a as HTMLAnchorElement).href))]);
+    for (const h of hrefs) expect((await page.request.get(h)).status(), h).toBe(200);
+  }
 });
 
 for (const width of [375, 768]) {
-  test(`หน้า Demo ${width}px: ไม่มี Horizontal overflow · CTA หลักใช้ได้`, async ({ page }) => {
+  test(`หน้าฟังก์ชันทั้งหมด ${width}px: ไม่มี Horizontal overflow · CTA หลักใช้ได้`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await fresh(page);
-    await open(page, '/demo');
+    await open(page, '/demo/all');
     await expect(page.getByTestId('case-card')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     await openOtherDemos(page);

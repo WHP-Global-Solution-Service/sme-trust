@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, Download, Eye, FlaskConical, KeyRound, ShieldCheck, Store } from 'lucide-react';
 import type { MockDocument } from '@/types';
 import type { Platform } from '@/features/marketplace/types';
@@ -15,6 +15,7 @@ import { uid } from '@/utils/id';
 import { cn } from '@/utils/cn';
 import { Alert, Badge, Button, Card, PageHeader } from '@/components/common/ui';
 import { withDemoRegistrationGuard } from './DemoRegistrationGuard';
+import type { RegistrantKind } from './OperatorTypePicker';
 
 const STEPS = ['เลือก Marketplace', 'อนุญาตเข้าถึง (จำลอง)', 'เลือกร้านค้า', 'ตรวจข้อมูลก่อนนำเข้า'];
 
@@ -22,6 +23,8 @@ interface FlowState {
   platform?: Platform;
   shopKey?: string;
   agree?: boolean;
+  /** ประเภทผู้ประกอบการที่เลือกก่อนเชื่อมต่อ — ใช้ต่อในแบบฟอร์มหลังนำเข้า */
+  registrant?: RegistrantKind;
 }
 
 /** ค่าเริ่มต้นของแบบฟอร์มเมื่อสมัครด้วยข้อมูลที่นำเข้า — ช่องที่ไม่มีในแหล่งข้อมูลเว้นว่าง (ต้องกรอกเพิ่ม) */
@@ -65,6 +68,12 @@ function MarketplaceRegistrationPage() {
   // บันทึกความคืบหน้าทุกขั้น (Refresh แล้วกลับมาที่เดิม)
   const setFlow = (nextStep: number, patch: FlowState = {}) => saveDraft(key, { step: nextStep, data: { ...flow, ...patch }, savedAt: new Date().toISOString() });
   useEffect(() => reportDemo('reg.flow', step), [step]);
+  // รับประเภทผู้ประกอบการจากหน้าเลือกวิธีลงทะเบียน แล้วเก็บไว้กับขั้นตอนเชื่อมต่อ (Refresh แล้วไม่หาย)
+  const carried = (useLocation().state as { registrant?: RegistrantKind } | null)?.registrant;
+  useEffect(() => {
+    if (carried && (carried.businessType !== flow.registrant?.businessType || carried.identityDocType !== flow.registrant?.identityDocType)) setFlow(step, { registrant: carried });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carried?.businessType, carried?.identityDocType]);
 
   const shops = useMemo(() => (flow.platform ? mockAccountShops(op.id, op.name, flow.platform) : []), [flow.platform, op.id, op.name]);
   // Shop ID เดียวกันเชื่อมกับร้านใดในระบบอยู่แล้วหรือไม่ (ไม่ตัดสินจากชื่อร้าน)
@@ -99,7 +108,7 @@ function MarketplaceRegistrationPage() {
       });
       if (!r.ok) return;
     }
-    const base = prev ? { ...importFormDefaults(op), ...prev } : importFormDefaults(op);
+    const base = { ...importFormDefaults(op), ...(prev ?? {}), ...(flow.registrant ?? {}) };
     const keepChannels = ((base.channels as { type: string; handle: string }[]) ?? []).filter((c) => c.handle.trim() && c.handle !== prevSrc?.shopUrl);
     const data = {
       ...base,

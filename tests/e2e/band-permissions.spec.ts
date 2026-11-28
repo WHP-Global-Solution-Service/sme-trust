@@ -14,6 +14,7 @@ for (const width of [375, 768, 1440]) {
   test(`หน้าแรก ${width}px: เกณฑ์ Band A/B/C/D อ่านได้ ไม่ล้นจอ และ Band การ์ดเรียงตามขนาดจอ`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await fresh(page);
+    await open(page, '/about');
     await section(page).scrollIntoViewIfNeeded();
     await expect(section(page).getByRole('heading', { name: 'เกณฑ์การจัดระดับความน่าเชื่อถือ' })).toBeVisible();
     for (const b of ['A', 'B', 'C', 'D']) await expect(page.getByTestId(`band-card-${b}`)).toBeVisible();

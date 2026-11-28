@@ -318,7 +318,7 @@ W.resetAllDemoData();
 // ------------------------------------------------------------------ Restart / Refresh / Reset + Scenario regression
 describe('Restart / Refresh / Reset · Scenario Regression');
 {
-  check(SC.allScenarios.length === 10 && SC.allScenarios.some((s) => s.id === 's15') && !SC.allScenarios.some((s) => s.id === 's14'), 'การสาธิตที่คงไว้ 10 เรื่อง — กรณีข้อมูลไม่ตรงกันยังอยู่ · เส้นทางที่ซ้ำกับ Demo หลักถูกยกเลิก');
+  check(SC.allScenarios.length === 11 && SC.allScenarios.some((s) => s.id === 's15') && SC.allScenarios.some((s) => s.id === 'c1') && !SC.allScenarios.some((s) => s.id === 's14'), 'การสาธิต 11 เรื่อง (รวมการสาธิตผู้บริโภค) — กรณีข้อมูลไม่ตรงกันยังอยู่ · เส้นทางที่ซ้ำกับ Demo หลักถูกยกเลิก');
   const main = SC.allScenarios.find((s) => s.id === 's9a')!;
   check(!main.steps.some((st) => st.role === 'officer' || st.role === 'admin'), 'Demo หลัก (เส้นทางปกติ) ไม่มีขั้นตอนของเจ้าหน้าที่');
   const s15 = SC.allScenarios.find((s) => s.id === 's15')!;

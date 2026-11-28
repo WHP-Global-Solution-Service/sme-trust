@@ -601,7 +601,7 @@ describe('Public projection — ไม่มีคะแนนและราย
 describe('หน้าแรก — เกณฑ์ Band A/B/C/D และข้อมูลขั้นต่ำ (ตัวเลขจาก Engine)');
 {
   const M = (await import('@/features/trust-assessment/model')).MODEL_V2;
-  const home = view('/').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const home = view('/about').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   check(home.includes('เกณฑ์การจัดระดับความน่าเชื่อถือ') && home.includes('ประเมินจากข้อมูลร้านค้าและพฤติกรรมการดำเนินงาน โดยใช้คะแนน 0–100'), 'มีหัวข้อและคำอธิบาย');
   for (const [label, w] of [['ตัวตนและธุรกิจ', M.weights.C1], ['ผลการขายและการจัดส่ง', M.weights.C2], ['เสียงลูกค้า (รีวิว)', M.weights.C3], ['การแก้ไขปัญหาและข้อร้องเรียน', M.weights.C5], ['ความสมเหตุสมผลของราคา', M.weights.C4]] as const) {
     check(home.includes(label) && home.includes(`${w}%`), `ปัจจัย ${label} ${w}%`);

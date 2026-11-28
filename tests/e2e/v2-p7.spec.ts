@@ -59,7 +59,7 @@ test.describe('P7 — Desktop flows', () => {
     const shops = async () => (await store<{ id: string; operatorId: string }>(page, 'merchants')).filter((m) => m.operatorId === 'OP-012');
     await expect.poll(async () => (await shops()).length).toBe(1);
     // เล่นซ้ำจากการ์ดกรณีพิเศษบนหน้า Demo → แจ้งก่อนล้างร้านเดิมของบัญชีตัวอย่าง
-    await open(page, '/demo');
+    await open(page, '/demo/all');
     await page.getByTestId('case-section').getByRole('button', { name: `ทดลองกรณีนี้: ${DEMO_TITLE.s9b}`, exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('OP-012');
     await page.getByRole('dialog').getByRole('button', { name: 'เริ่มตั้งแต่ต้น' }).click();

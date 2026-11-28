@@ -23,6 +23,8 @@ export interface DemoCtx {
   importId?: string;
   /** Automation First: งานกรณียกเว้นของเจ้าหน้าที่ (Scenario 15) */
   taskId?: string;
+  /** การสาธิตผู้บริโภค: เงื่อนไขค้นหาล่าสุด (query string ของหน้าค้นหา) และร้านที่เปิดดู */
+  checkSearch?: string;
   /** แจ้งเมื่อใช้ข้อมูลตัวอย่างแทนข้อมูลจาก Scenario ก่อนหน้า (แสดงในตัวควบคุมการสาธิต) */
   notice?: string;
 }

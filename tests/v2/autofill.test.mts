@@ -148,7 +148,7 @@ check(page.includes('นำเข้าจาก Shopee (จำลอง)') && p
 page = view('/m/register-shop', { role: 'merchant', operatorId: OP, merchantLoggedIn: true });
 check(page.includes('พบฉบับร่างที่บันทึกไว้') && page.includes('ข้อมูลนำเข้าจาก Shopee (จำลอง)'), 'กลับมาที่แบบฟอร์มภายหลัง → เสนอ Resume ฉบับร่าง (ระบุแหล่งข้อมูลที่นำเข้า)');
 page = view('/m/register-shop', { role: 'merchant', operatorId: 'OP-012', merchantLoggedIn: true });
-check(page.includes('A. เชื่อมต่อร้านค้าจาก Marketplace') && page.includes('B. ลงทะเบียนด้วยตนเอง') && page.includes('ขั้นตอนที่ 1/7'), 'ทางเข้าลงทะเบียน: ตัวเลือก A (Marketplace) และ B (ลงทะเบียนด้วยตนเอง — ค่าเริ่มต้น)');
+check(page.includes('ประเภทผู้ประกอบการ') && page.includes('เลขประจำตัวประชาชน 13 หลัก') && page.includes('A. เชื่อมต่อร้านค้าจาก Marketplace') && page.includes('B. กรอกข้อมูลด้วยตนเอง') && page.includes('ขั้นตอนที่ 1/7'), 'ทางเข้าลงทะเบียน: ประเภทผู้ประกอบการ (แนวทางเอกสาร) · ตัวเลือก A (Marketplace) และ B (กรอกข้อมูลด้วยตนเอง — ค่าเริ่มต้น)');
 ses.saveDraft(V.importFlowKey(OP), { step: 2, data: { platform: 'lazada', agree: true }, savedAt: new Date().toISOString() });
 page = view('/m/register-shop/marketplace', { role: 'merchant', operatorId: OP, merchantLoggedIn: true });
 check(page.includes('เลือกร้านค้า') && page.includes('Lazada (จำลอง)') && page.includes('LZD-'), 'ขั้นตอนเชื่อมบัญชี Refresh แล้วกลับมาที่ขั้นเดิม (เลือกร้านใน Lazada จำลอง)');
@@ -203,9 +203,14 @@ for (let round = 1; round <= 2; round++) {
   C.startScenario('s9a', nav);
   check(demo().current.operatorId === OP && !merchants().some((m) => m.operatorId === OP) && !records().some((x) => x.operatorId === OP), `รอบที่ ${round}: เริ่ม 9A ด้วย OP-013 — ไม่มีร้าน/บันทึกค้างจากรอบก่อน`);
   const blocked = () => C.next(nav, cur) === 'blocked';
-  C.next(nav, cur); // home → entry
-  check(cur === '/m/register-shop' && blocked(), '  ขั้นเลือกวิธีลงทะเบียน: ต้องกด A ก่อน');
+  check(cur === '/m/register-shop' && blocked(), '  ขั้นเลือกประเภทผู้ประกอบการ: ต้องเลือกก่อน');
+  reportDemo('reg.opType', 'thai');
+  C.next(nav, cur); // ประเภทผู้ประกอบการ → วิธีกรอกข้อมูล
+  check(cur === '/m/register-shop' && blocked(), '  ขั้นเลือกวิธีกรอกข้อมูล: ต้องกด A ก่อน');
+  reportDemo('reg.manual', true);
   reportDemo('reg.flow', 0);
+  check(blocked(), '  เลือก B (กรอกเอง) → ยังไม่ไปต่อในเส้นทางนี้ (แสดงทางเลือกเปิดการสาธิตแบบกรอกเอง)');
+  reportDemo('reg.manual', false);
   C.next(nav, cur);
   check(cur === '/m/register-shop/marketplace' && blocked(), '  ขั้นอนุญาต (จำลอง): ต้องอนุญาตก่อน');
   reportDemo('reg.flow', 2);
@@ -229,8 +234,7 @@ for (let round = 1; round <= 2; round++) {
   check(C.next(nav, cur) === 'moved' && cur === '/m/shop' && demo().current.applicationId === sub.app.id && demo().current.importId === sub.record.id && demo().current.merchantId === sub.merchant.id, '  ไปขั้นผลการตรวจอัตโนมัติ (ร้านค้า ไม่มีขั้นเจ้าหน้าที่) — ส่งต่อ Application / Import / Merchant ID');
   check(view(cur).includes('ผ่านการตรวจสอบอัตโนมัติ'), '  ร้านเห็นผลการตรวจสอบอัตโนมัติ');
   check(C.next(nav, cur) === 'moved' && cur === '/m/trust', '  ไปขั้นผลประเมินความน่าเชื่อถืออัตโนมัติ');
-  check(C.next(nav, cur) === 'transition' && C.next(nav, cur, true) === 'moved' && cur === `/shop/${sub.merchant.id}`, '  เปลี่ยนเป็นมุมผู้บริโภค (มีคำอธิบายการเปลี่ยนบทบาท)');
-  check(C.next(nav, cur) === 'completed' && cur === '/demo/complete/s9a', '  จบ 9A → หน้าสรุป');
+  check(C.next(nav, cur) === 'completed' && cur === '/demo/complete/s9a', '  จบการสาธิตผู้ประกอบการหลังผลประเมิน → หน้าสรุป');
   page = view(cur);
   check(page.includes('ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ') && page.includes('AUTO_PASS'), '  สรุป 9A: ระบบผ่านการลงทะเบียนอัตโนมัติ (ไม่ใช่ใบรับรอง)');
   check(merchants().filter((m) => m.operatorId === OP).length === 1 && records().filter((x) => x.operatorId === OP).length === 1, '  มีร้านและบันทึกการนำเข้าของ OP-013 อย่างละ 1 รายการ (ส่งซ้ำ/เล่นซ้ำไม่สร้างซ้ำ)');

@@ -48,12 +48,12 @@ export { MAIN_JOURNEY_ID, MAIN_CTA_LABEL };
 
 /** ขั้นตอนของ Demo หลัก → ขั้นในตัวควบคุมการสาธิต (ขั้น "ประเมิน" และ "แสดงผล Badge" อยู่ในหน้าผลประเมินเดียวกัน) */
 export const RECOMMENDED_FLOW: { icon: LucideIcon; title: string; steps: string[] }[] = [
-  { icon: Link2, title: 'เชื่อมข้อมูลร้านค้า', steps: ['s9a-home', 's9a-entry', 's9a-authorize', 's9a-shop', 's9a-import'] },
+  { icon: User, title: 'เลือกประเภทผู้ประกอบการ', steps: ['s9a-type'] },
+  { icon: Link2, title: 'เชื่อมข้อมูลร้านค้า', steps: ['s9a-entry', 's9a-authorize', 's9a-shop', 's9a-import'] },
   { icon: FileCheck, title: 'ลงทะเบียน', steps: ['s9a-review', 's9a-missing', 's9a-submit'] },
   { icon: CheckCircle2, title: 'ตรวจสอบอัตโนมัติ', steps: ['s9a-auto'] },
   { icon: BarChart3, title: 'ประเมินความน่าเชื่อถือ', steps: ['s9a-assess'] },
   { icon: BadgeCheck, title: 'แสดงผล Badge', steps: ['s9a-assess'] },
-  { icon: SearchCheck, title: 'ผู้บริโภคตรวจสอบ', steps: ['s9a-consumer'] },
 ];
 
 /** มุมมองโดยตรงจากข้อมูลจำลองที่มีอยู่ (ไม่เริ่มการสาธิตใหม่ และไม่สร้างผลประเมินใหม่) */
@@ -158,7 +158,7 @@ export default function DemoScenariosPage() {
   };
 
   return (
-    <DemoFrame>
+    <DemoFrame tools>
       {/* ---------------- Hero: Primary Action เดียว ---------------- */}
       <section className="bg-primary text-white" data-testid="demo-hero">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -167,7 +167,7 @@ export default function DemoScenariosPage() {
             ระบบต้นแบบ · ข้อมูลจำลอง
           </span>
           <h1 className="mt-3 text-2xl font-bold sm:text-3xl">ทดลองใช้งาน SME Trust</h1>
-          <p className="mt-2 max-w-2xl text-white/85">สาธิตตั้งแต่เชื่อมข้อมูลร้านค้า ลงทะเบียน ตรวจสอบอัตโนมัติ ประเมินความน่าเชื่อถือ จนผู้บริโภคตรวจสอบร้านเดียวกันได้</p>
+          <p className="mt-2 max-w-2xl text-white/85">สาธิตฝั่งผู้ประกอบการตั้งแต่เลือกประเภทผู้ประกอบการ เชื่อมข้อมูลร้านค้า ลงทะเบียน ตรวจสอบอัตโนมัติ จนได้ผลประเมินความน่าเชื่อถือ</p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button variant="inverse" size="lg" icon={Play} onClick={() => void start(main)} data-testid="main-cta">
               {MAIN_CTA_LABEL}

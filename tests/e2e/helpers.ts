@@ -62,6 +62,7 @@ export const expectStep = (page: Page, n: number) => expect(panel(page).getByTex
 /** ชื่อการสาธิตที่ผู้ใช้เห็น (ไม่มีเลข Scenario) — ตรงกับ src/mock/scenarios */
 export const DEMO_TITLE: Record<string, string> = {
   s9a: 'ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ',
+  c1: 'ผู้บริโภคค้นหาและตรวจสอบร้านค้า',
   s9b: 'กรณีร้านค้าไม่มี Marketplace และข้อมูลยังไม่พอ',
   s15: 'กรณีข้อมูลร้านค้าไม่ตรงกัน — เจ้าหน้าที่ตรวจสอบ',
   s6: 'กรณีร้านค้าถูกระงับการรับรองและการอุทธรณ์',
@@ -88,17 +89,33 @@ export async function expectDemoTitle(page: Page, id: string) {
   if (isDesktop(page)) await expect(panel(page).getByTestId('demo-title')).toHaveText(DEMO_TITLE[id]);
 }
 
-/** เริ่มการสาธิตจากหน้า Demo (อยู่ที่ /demo แล้ว) — Demo หลัก · กรณีพิเศษ · ฟังก์ชันอื่น */
+/** หน้าเลือกวิธีทดลองใช้งาน (/ หรือ /demo): การ์ด 2 กลุ่มผู้ใช้งาน */
+export const CHOICE_TESTID: Record<string, string> = { s9a: 'choose-merchant', c1: 'choose-consumer' };
+/**
+ * เริ่มการสาธิต — ผู้ประกอบการ/ผู้บริโภค เริ่มจากหน้าเลือกวิธีทดลองใช้งาน (/demo)
+ * กรณีพิเศษและฟังก์ชันอื่นเริ่มจากหน้าฟังก์ชันทั้งหมดของระบบ (/demo/all — เปิดให้อัตโนมัติ)
+ */
 export async function startDemoById(page: Page, id: string) {
+  const onAll = /\/demo\/all$/.test(page.url());
+  if (CHOICE_TESTID[id] && !onAll) {
+    if (!/\/demo$|\/sme-trust\/$|:\d+\/$/.test(page.url())) await open(page, '/demo');
+    await page.getByTestId(CHOICE_TESTID[id]).click();
+  } else {
+    if (!onAll) await open(page, '/demo/all');
+    await startFromAllFunctions(page, id);
+  }
+  const ok = page.getByRole('dialog').getByRole('button', { name: 'เริ่มตั้งแต่ต้น' });
+  if (await ok.isVisible({ timeout: 1000 }).catch(() => false)) await ok.click();
+  await expectDemoTitle(page, id);
+}
+/** หน้าฟังก์ชันทั้งหมดของระบบ (/demo/all) */
+async function startFromAllFunctions(page: Page, id: string) {
   if (id === 's9a') await page.getByTestId('main-cta').click();
   else if (SPECIAL.includes(id)) await page.getByTestId('case-section').getByRole('button', { name: `ทดลองกรณีนี้: ${DEMO_TITLE[id]}`, exact: true }).click();
   else {
     await openOtherDemos(page);
     await page.getByTestId('other-demos').getByRole('button', { name: `เริ่มสาธิต: ${DEMO_TITLE[id]}`, exact: true }).click();
   }
-  const ok = page.getByRole('dialog').getByRole('button', { name: 'เริ่มตั้งแต่ต้น' });
-  if (await ok.isVisible({ timeout: 1000 }).catch(() => false)) await ok.click();
-  await expectDemoTitle(page, id);
 }
 
 /** เริ่มการสาธิตแบบเดี่ยวด้วยข้อมูลตั้งต้น (รับรหัส เช่น 's4' หรือหมายเลขเดิม เช่น 4) */

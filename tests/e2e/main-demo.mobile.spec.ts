@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { demoState, expect, expectDemoTitle, expectStep, fresh, next, nextBtn, store, test } from './helpers';
-import { connectAndImport, review9aToSubmitStep } from './flows';
+import { connectAndImport, playConsumer, review9aToSubmitStep } from './flows';
 
 /**
  * Demo หลักบนมือถือ (iphone-safari / ipad-safari — WebKit + Touch; รันกับ Chromium ขนาดมือถือได้ด้วย)
@@ -37,17 +37,19 @@ async function counts(page: Page) {
   return { shops: shops.length, apps: apps.length };
 }
 
-test('มือถือ: Demo หลักจากหน้าแรกจนจบ — ปุ่มไม่ถูกบัง · ไม่ล้นจอ · ลงทะเบียนครั้งเดียว · ร้านเดียวกันจนจบ', async ({ page }) => {
+test('มือถือ: ผู้ประกอบการจากหน้าแรกจนจบ — ปุ่มไม่ถูกบัง · ไม่ล้นจอ · ลงทะเบียนครั้งเดียว · ร้านเดียวกันจนจบ', async ({ page }) => {
   test.setTimeout(600_000);
   const m = page.locator('main');
   await fresh(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-  await page.getByTestId('home-main-cta').click();
+  await page.getByTestId('choose-merchant').click();
   await expectDemoTitle(page, 's9a');
   await expectStep(page, 1);
-  await expect(page).toHaveURL(/\/m$/);
-  await checkLayout(page, 'ขั้น 1 หน้าหลักผู้ประกอบการ');
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
+  // ระหว่างสาธิตไม่มีเมนูล่างของแอป — เหลือเฉพาะแถบควบคุมการสาธิต
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeHidden();
+  await checkLayout(page, 'ขั้น 1 ประเภทผู้ประกอบการ');
 
   await connectAndImport(page); // ขั้น 2–5 → อยู่ที่ขั้น 6
   const importedName = await m.getByLabel(/ชื่อร้านค้า/).inputValue();
@@ -81,13 +83,6 @@ test('มือถือ: Demo หลักจากหน้าแรกจน�
   await expect(m.getByTestId('automation-panel').getByTestId('assessment-badge')).toHaveAttribute('data-status', badge.status);
   await checkLayout(page, 'ขั้น 10 ผลประเมินความน่าเชื่อถือ');
 
-  await next(page, { expectTransition: true });
-  await expectStep(page, 11);
-  await expect(page).toHaveURL(new RegExp(`/shop/${shop.id}$`));
-  await expect(m.getByRole('heading', { name: shop.shopName }).first()).toBeVisible();
-  await expect(m.getByTestId('public-badge')).toHaveAttribute('data-status', badge.status);
-  await checkLayout(page, 'ขั้น 11 หน้าร้านสำหรับผู้บริโภค');
-
   await nextBtn(page).click();
   await expect(page).toHaveURL(/\/demo\/complete\/s9a$/);
   await expect(page.getByText('สาธิตครบทุกขั้นแล้ว', { exact: true })).toBeVisible();
@@ -96,4 +91,13 @@ test('มือถือ: Demo หลักจากหน้าแรกจน�
   await page.getByRole('button', { name: 'จบการสาธิต' }).click();
   await expect(page).toHaveURL(/\/demo$/);
   expect((await demoState(page)).activeScenario).toBeFalsy();
+});
+
+test('มือถือ: ผู้บริโภคค้นหา กรอง แบ่งหน้า และดูร้านค้าจนจบ — ปุ่มไม่ถูกบัง · ไม่ล้นจอ', async ({ page }) => {
+  test.setTimeout(600_000);
+  await fresh(page);
+  // หน้าแรก: เพียง 2 ตัวเลือก
+  await expect(page.locator('[data-choice]')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await playConsumer(page, (where) => checkLayout(page, where));
 });

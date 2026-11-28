@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, CheckCircle2, ClipboardEdit, Download, FlaskConical, Pencil, Phone, Plus, RefreshCw, Save, Store, Trash2, User, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardEdit, Download, FlaskConical, Pencil, Phone, Plus, RefreshCw, Save, Store, Trash2, XCircle } from 'lucide-react';
 import type { ChannelType, MockDocument } from '@/types';
 import { useSessionStore, toast, confirmDialog } from '@/stores';
 import { submitShopRegistration } from '@/stores/workflows';
@@ -18,6 +18,7 @@ import { useCurrentOperator } from '@/hooks/useCurrent';
 import { BUSINESS_CATEGORIES, CHANNEL_TYPES, COMPANY_TYPES, PROVINCES } from '@/constants/labels';
 import { fmtDate } from '@/utils/format';
 import { cn } from '@/utils/cn';
+import { OPERATOR_TYPES, OperatorTypePicker, operatorTypeOf, type OperatorType } from './OperatorTypePicker';
 import { Alert, Button, Card, InfoRow, LinkButton, PageHeader } from '@/components/common/ui';
 import { Stepper } from '@/components/common/Stepper';
 import { Field, Input, Select, Textarea } from '@/components/forms/Field';
@@ -133,6 +134,14 @@ function RegisterShopWizard() {
   const { register, handleSubmit, trigger, watch, setValue, getValues, reset, control, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: initial ? (() => { const { docs: _d, importSource: _s, draftId: _i, ...rest } = initial; return { ...defaults, ...rest }; })() : defaults });
   const channels = useFieldArray({ control, name: 'channels' });
   const bt = watch('businessType');
+  const opType = operatorTypeOf({ businessType: bt, identityDocType: watch('identityDocType') });
+  /** เลือกประเภทผู้ประกอบการ → ตั้งรูปแบบธุรกิจและประเภทเอกสารของแบบฟอร์มเดิม (ไม่เก็บเลขเอกสาร) */
+  const chooseOperatorType = (t: OperatorType) => {
+    const k = OPERATOR_TYPES.find((o) => o.v === t)!.kind;
+    setValue('businessType', k.businessType);
+    setValue('identityDocType', k.identityDocType);
+    reportDemo('reg.opType', t);
+  };
   const values = watch();
 
   /** โหลดฉบับร่าง (Resume) — รวมข้อมูลต้นฉบับที่นำเข้าและรหัสฉบับร่าง */
@@ -336,54 +345,44 @@ function RegisterShopWizard() {
 
       <Card className="p-5">
         {step === 0 && (
-          <div className="space-y-3">
-            {importSource ? (
+          <div className="space-y-4">
+            {importSource && (
               <Alert tone="info" title={`เติมข้อมูลร้านจาก ${PLATFORMS[importSource.platform].label} แล้ว`}>
                 ร้าน "{importSource.shopName}" · ตรวจสอบและแก้ไขได้ในขั้น "ข้อมูลร้านค้า" ก่อนส่งคำขอ
               </Alert>
-            ) : (
-              <section aria-label="วิธีลงทะเบียน" className="space-y-2 border-b border-line pb-4">
-                <p className="font-semibold text-ink">เลือกวิธีลงทะเบียน</p>
+            )}
+            {/* 1. ประเภทผู้ประกอบการ → กำหนดรูปแบบธุรกิจและเอกสารยืนยันตัวตนของแบบฟอร์มเดิม */}
+            <OperatorTypePicker value={opType} onChange={chooseOperatorType} />
+            {/* 2. วิธีกรอกข้อมูลร้านค้า (เฉพาะก่อนนำเข้า) */}
+            {!importSource && (
+              <section aria-label="วิธีลงทะเบียน" className="space-y-2 border-t border-line pt-4">
+                <p className="font-semibold text-ink">เลือกวิธีกรอกข้อมูลร้านค้า</p>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <button type="button" onClick={() => nav('/m/register-shop/marketplace')} className="flex items-start gap-3 rounded-xl border-2 border-line p-4 text-left hover:border-primary/30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reportDemo('reg.manual', false);
+                      nav('/m/register-shop/marketplace', { state: { registrant: OPERATOR_TYPES.find((o) => o.v === opType)!.kind } });
+                    }}
+                    className="flex items-start gap-3 rounded-xl border-2 border-line p-4 text-left hover:border-primary/30"
+                  >
                     <Store className="h-6 w-6 shrink-0 text-primary" aria-hidden />
                     <span>
                       <span className="block font-semibold text-ink">A. เชื่อมต่อร้านค้าจาก Marketplace</span>
                       <span className="block text-sm text-ink-soft">Shopee (จำลอง) / Lazada (จำลอง) — เติมข้อมูลร้านอัตโนมัติ แล้วตรวจแก้ก่อนส่ง</span>
                     </span>
                   </button>
-                  <div className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary-50/50 p-4" aria-current="step">
+                  <button type="button" onClick={() => reportDemo('reg.manual', true)} className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary-50/50 p-4 text-left" aria-current="step">
                     <ClipboardEdit className="h-6 w-6 shrink-0 text-primary" aria-hidden />
                     <span>
-                      <span className="block font-semibold text-ink">B. ลงทะเบียนด้วยตนเอง</span>
-                      <span className="block text-sm text-ink-soft">สำหรับร้านที่ไม่ได้ใช้แพลตฟอร์มที่รองรับ — กรอกแบบฟอร์มด้านล่าง</span>
+                      <span className="block font-semibold text-ink">B. กรอกข้อมูลด้วยตนเอง</span>
+                      <span className="block text-sm text-ink-soft">สำหรับร้านที่ไม่ได้ใช้แพลตฟอร์มที่รองรับ — กรอกแบบฟอร์มต่อจากหน้านี้</span>
                     </span>
                     <CheckCircle2 className="ml-auto h-5 w-5 shrink-0 text-primary" aria-hidden />
-                  </div>
+                  </button>
                 </div>
               </section>
             )}
-            <p className="font-semibold text-ink">เลือกรูปแบบธุรกิจ</p>
-            {(
-              [
-                { v: 'individual', icon: User, t: 'บุคคลธรรมดา', d: 'ผู้ขายรายบุคคล ร้านค้าออนไลน์ หรือผู้มีทะเบียนพาณิชย์' },
-                { v: 'juristic', icon: Building2, t: 'นิติบุคคล', d: 'บริษัท ห้างหุ้นส่วน ที่จดทะเบียนนิติบุคคล' },
-              ] as const
-            ).map((o) => (
-              <button
-                key={o.v}
-                type="button"
-                onClick={() => setValue('businessType', o.v)}
-                className={cn('flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left', bt === o.v ? 'border-primary bg-primary-50/50' : 'border-line hover:border-primary/30')}
-              >
-                <o.icon className="h-6 w-6 shrink-0 text-primary" />
-                <span>
-                  <span className="block font-semibold text-ink">{o.t}</span>
-                  <span className="block text-sm text-ink-soft">{o.d}</span>
-                </span>
-                {bt === o.v && <CheckCircle2 className="ml-auto h-5 w-5 shrink-0 text-primary" />}
-              </button>
-            ))}
           </div>
         )}
 

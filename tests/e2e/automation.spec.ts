@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { confirm, DEMO_TITLE, expect, expectDemoTitle, expectStep, finishScenario, fresh, next, open, panel, store, test } from './helpers';
+import { confirm, expect, expectStep, finishScenario, fresh, next, open, panel, startDemoById, store, test } from './helpers';
 
 /**
  * Automation First, Human by Exception — ผ่าน UI จริง
@@ -34,9 +34,8 @@ const sessionRole = (page: Page) => page.evaluate(() => JSON.parse(localStorage.
 test('กรณีข้อมูลร้านค้าไม่ตรงกัน: ข้อมูลตัวตนขัดแย้ง → คิวงานเจ้าหน้าที่ → เจ้าหน้าที่อนุมัติ → ระบบออก Badge ต่อเอง', async ({ page }) => {
   test.setTimeout(300_000);
   await fresh(page);
-  // เปิดจากการ์ดกรณีพิเศษบนหน้าแรก (ไม่มีเลข Scenario)
-  await main(page).locator(`[data-journey="${DEMO_TITLE.s15}"]`).getByRole('button', { name: 'ทดลองกรณีนี้' }).click();
-  await expectDemoTitle(page, 's15');
+  // เปิดจากการ์ดกรณีพิเศษบนหน้าฟังก์ชันทั้งหมดของระบบ (ไม่มีเลข Scenario)
+  await startDemoById(page, 's15');
   await expect(page).toHaveURL(/\/m\/marketplace$/);
   await connectVia(page, 'lazada', 'บัญชีร้านเป็นชื่อบุคคลอื่น');
   await next(page);
