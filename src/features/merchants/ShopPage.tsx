@@ -15,6 +15,7 @@ import { Timeline } from '@/components/common/Timeline';
 import { VerdictBadge } from '@/components/common/Trust';
 import { Field, Input, Select, Textarea } from '@/components/forms/Field';
 import { DocList, MockUpload } from '@/components/forms/MockUpload';
+import { REGISTRATION_UPLOAD_POLICY } from '@/utils/uploadPolicy';
 import { ShopSwitcher } from './ShopSwitcher';
 
 export default function ShopPage() {
@@ -87,7 +88,7 @@ export default function ShopPage() {
                 <Field label="คำชี้แจงถึงเจ้าหน้าที่">
                   <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="อธิบายสิ่งที่แก้ไขหรือแนบเพิ่ม" />
                 </Field>
-                <MockUpload value={docs} onChange={setDocs} kinds={['ทะเบียนพาณิชย์', 'เอกสารเพิ่มเติม']} />
+                <MockUpload value={docs} onChange={setDocs} kinds={['ทะเบียนพาณิชย์', 'เอกสารเพิ่มเติม']} policy={REGISTRATION_UPLOAD_POLICY} />
                 <Button
                   icon={Send}
                   onClick={() => {

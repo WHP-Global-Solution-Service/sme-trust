@@ -23,6 +23,7 @@ import { Alert, Button, Card, InfoRow, LinkButton, PageHeader } from '@/componen
 import { Stepper } from '@/components/common/Stepper';
 import { Field, Input, Select, Textarea } from '@/components/forms/Field';
 import { DocList, MockUpload } from '@/components/forms/MockUpload';
+import { REGISTRATION_UPLOAD_POLICY } from '@/utils/uploadPolicy';
 import { DocumentChecklist, VerificationList } from '@/features/onboarding/VerificationParts';
 import { acceptedKinds, checkDocuments, DBD_LABEL, dbdMockStatus, documentRequirements, IDENTITY_DOC_LABEL, maskRef, verificationSummary } from '@/features/onboarding/verification';
 import type { Merchant } from '@/types';
@@ -533,7 +534,7 @@ function RegisterShopWizard() {
 
         {step === 4 && (
           <div className="space-y-3">
-            <p className="text-sm text-ink-soft">แนบเอกสารจำลอง (กดปุ่มเพื่อสร้างไฟล์ตัวอย่าง หรือเลือกไฟล์ใดก็ได้ ระบบเก็บเฉพาะชื่อไฟล์)</p>
+            <p className="text-sm text-ink-soft">แนบเอกสารจำลอง (กดปุ่มเพื่อสร้างไฟล์ตัวอย่าง หรือเลือกรูปภาพ/ไฟล์ PDF จากเครื่อง ระบบเก็บเฉพาะชื่อและขนาดไฟล์)</p>
             <DocumentChecklist items={docCheck.items} />
             <MockUpload
               value={docs}
@@ -542,6 +543,7 @@ function RegisterShopWizard() {
                 setDocErr('');
               }}
               kinds={acceptedKinds(docReqs)}
+              policy={REGISTRATION_UPLOAD_POLICY}
             />
             {docErr && <Alert tone="error" title="Incomplete Documents">{docErr}</Alert>}
           </div>
