@@ -9,14 +9,15 @@ const W = await import('@/stores/workflows');
 const { MODEL_V2 } = await import('@/features/trust-assessment/model');
 
 const consumer = { role: 'consumer' as const, consumerId: 'CS-001' };
-const html = viewHtml('/demo', consumer).replace(/<!-- -->/g, '');
+/** หน้าฟังก์ชันทั้งหมดของระบบ (สำหรับทีมงาน) — หน้า Demo เดิมย้ายมาที่ /demo/all · หน้า /demo แสดงเพียง 2 ตัวเลือก */
+const html = viewHtml('/demo/all', consumer).replace(/<!-- -->/g, '');
 /** ข้อความที่ผู้ใช้เห็น (ตัด Tag/Attribute ออก) */
 const visible = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const before = (a: string, b: string) => html.indexOf(a) >= 0 && html.indexOf(b) > html.indexOf(a);
 const main = SC.findScenario(M.MAIN_JOURNEY_ID)!;
 
 describe('Primary Action เดียว — ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ');
-check(visible.includes('ทดลองใช้งาน SME Trust') && visible.includes('สาธิตตั้งแต่เชื่อมข้อมูลร้านค้า ลงทะเบียน ตรวจสอบอัตโนมัติ ประเมินความน่าเชื่อถือ'), 'หัวข้อและคำอธิบายสั้น');
+check(visible.includes('ทดลองใช้งาน SME Trust') && visible.includes('เชื่อมข้อมูลร้านค้า ลงทะเบียน ตรวจสอบอัตโนมัติ จนได้ผลประเมินความน่าเชื่อถือ'), 'หัวข้อและคำอธิบายสั้น');
 check((html.match(/data-testid="main-cta"/g) ?? []).length === 1 && M.MAIN_CTA_LABEL === 'ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ' && visible.includes(M.MAIN_CTA_LABEL), 'CTA หลักปุ่มเดียว "ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ"');
 check(P.MAIN_JOURNEY_ID === M.MAIN_JOURNEY_ID && main.id === 's9a' && main.title === M.MAIN_CTA_LABEL, 'CTA เปิดการสาธิตที่มีอยู่จริง และชื่อการสาธิตตรงกับปุ่ม');
 check(!/นาที/.test(visible.slice(0, visible.indexOf('สิ่งที่จะได้เห็นใน Demo หลัก'))), 'ไม่แสดงเวลาโดยประมาณที่ยังไม่ได้วัดกับผู้ใช้จริง');
@@ -24,7 +25,7 @@ check(!/นาที/.test(visible.slice(0, visible.indexOf('สิ่งที�
 describe('Demo หลัก — ขั้นตอนตรงกับการสาธิตจริง ใช้ร้านเดียวกัน ไม่มีเจ้าหน้าที่');
 const flowSteps = [...new Set(P.RECOMMENDED_FLOW.flatMap((s) => s.steps))];
 check(JSON.stringify(flowSteps) === JSON.stringify(main.steps.map((s) => s.id)), `ขั้นที่แสดงครอบคลุมทุกขั้นของการสาธิตตามลำดับ (${flowSteps.length} ขั้นในตัวควบคุม)`);
-check(JSON.stringify(P.RECOMMENDED_FLOW.map((s) => s.title)) === JSON.stringify(['เชื่อมข้อมูลร้านค้า', 'ลงทะเบียน', 'ตรวจสอบอัตโนมัติ', 'ประเมินความน่าเชื่อถือ', 'แสดงผล Badge', 'ผู้บริโภคตรวจสอบ']), 'เชื่อมข้อมูลร้านค้า → ลงทะเบียน → ตรวจสอบอัตโนมัติ → ประเมิน → แสดงผล Badge → ผู้บริโภคตรวจสอบ');
+check(JSON.stringify(P.RECOMMENDED_FLOW.map((s) => s.title)) === JSON.stringify(['เลือกประเภทผู้ประกอบการ', 'เชื่อมข้อมูลร้านค้า', 'ลงทะเบียน', 'ตรวจสอบอัตโนมัติ', 'ประเมินความน่าเชื่อถือ', 'แสดงผล Badge']), 'เชื่อมข้อมูลร้านค้า → ลงทะเบียน → ตรวจสอบอัตโนมัติ → ประเมิน → แสดงผล Badge → ผู้บริโภคตรวจสอบ');
 check(!main.steps.some((s) => s.role === 'officer'), 'Demo หลักไม่มีขั้นตอนเจ้าหน้าที่');
 const mainSection = html.slice(html.indexOf('data-testid="main-journey"'), html.indexOf('data-testid="case-section"'));
 check(!/<button/.test(mainSection) && visible.includes('ใช้ร้านค้าเดียวกันตลอดทุกขั้น'), 'ส่วนอธิบาย Demo หลักไม่มีปุ่มเริ่มซ้ำ และระบุว่าใช้ร้านเดียวกันทุกขั้น');
@@ -56,8 +57,8 @@ check(JSON.stringify([...P.OTHER_DEMOS]) === JSON.stringify(['s1', 's2', 's4', '
 const firstScreen = html.slice(html.indexOf('data-testid="demo-hero"'), html.indexOf('data-testid="secondary-section"'));
 check((firstScreen.match(/<button/g) ?? []).length === 6, 'หน้าจอแรก (ก่อนส่วนพับ) มีปุ่ม 6 ปุ่ม: CTA หลัก 1 + กรณีพิเศษ (2 + 2 + 1)');
 check(before('data-testid="demo-hero"', 'data-testid="main-journey"') && before('data-testid="main-journey"', 'data-testid="case-section"') && before('data-testid="case-section"', 'data-testid="secondary-section"') && before('data-testid="secondary-section"', 'data-testid="scope-legend"'), 'ลำดับ: CTA หลัก → Demo หลัก → กรณีพิเศษ → ดูเพิ่มเติม → ขอบเขต');
-const reachable = new Set([M.MAIN_JOURNEY_ID, ...M.SPECIAL_CASE_IDS, ...M.OTHER_DEMO_IDS]);
-check(SC.allScenarios.length === 10 && SC.allScenarios.every((s) => reachable.has(s.id)), `ทุกการสาธิตที่คงไว้ (${SC.allScenarios.length}) เปิดได้จากหน้า Demo`);
+const reachable = new Set([M.MERCHANT_DEMO_ID, M.CONSUMER_DEMO_ID, ...M.SPECIAL_CASE_IDS, ...M.OTHER_DEMO_IDS]);
+check(SC.allScenarios.length === 11 && SC.allScenarios.every((s) => reachable.has(s.id)), `ทุกการสาธิต (${SC.allScenarios.length}) เปิดได้: ผู้ประกอบการ/ผู้บริโภคจากหน้า Demo · กรณีพิเศษ/ฟังก์ชันอื่นจากหน้าฟังก์ชันทั้งหมด`);
 check(JSON.stringify(M.DEMO_GROUPS.flatMap((g) => [...g.ids])) === JSON.stringify([...reachable]), 'เมนู Demo Mode เรียงตามความสำคัญเดียวกัน (Demo หลัก → กรณีพิเศษ → ฟังก์ชันอื่น)');
 
 describe('ภาษาบนหน้าจอ — ไม่มีเลข Scenario / Full Journey / v1-v2 · ไม่อ้างว่าเชื่อมระบบจริง');
@@ -66,7 +67,7 @@ check(!/\bv[12]\b/i.test(visible), 'ไม่มีป้าย v1 / v2');
 check(visible.includes('MVP') && visible.includes('Prototype') && visible.includes('Future Integration') && visible.includes('ข้อจำกัดความรับผิดชอบ (Prototype Disclaimer)'), 'แยก MVP · Prototype · Future Integration และมี Disclaimer');
 check(!/เชื่อม(ต่อ)? ?API ?จริงแล้ว|ได้รับการรับรองจาก สคบ|มีฐานข้อมูลกลางแล้ว/.test(visible), 'ไม่อ้างว่าเชื่อม API จริง · สคบ. รับรอง · มีฐานข้อมูลกลางแล้ว');
 const home = viewHtml('/', consumer).replace(/<[^>]+>/g, ' ');
-check(home.includes(M.MAIN_CTA_LABEL) && !/Scenario \d|Full Journey/.test(home), 'หน้าแรกมี Primary Action เดียวกัน และไม่มีเลข Scenario / Full Journey');
+check(M.DEMO_CHOICES.every((c) => home.includes(c.who) && home.includes(c.desc)) && !/Scenario|Full Journey/.test(home), 'หน้าแรก (Web Demo) มีเพียง 2 ตัวเลือก และไม่มีเลข Scenario / Full Journey');
 
 describe('ไม่กระทบโมเดลการประเมิน');
 check(MODEL_V2.version === 'v2.1-sim' && JSON.stringify(MODEL_V2.weights) === JSON.stringify({ C1: 25, C2: 25, C3: 20, C4: 10, C5: 20 }) && JSON.stringify(MODEL_V2.bands) === JSON.stringify({ A: 80, B: 65, C: 50 }) && MODEL_V2.bandA.minCoverage === 70 && JSON.stringify(MODEL_V2.minimums) === JSON.stringify({ orders: 30, reviews: 10, months: 3 }), 'Model v2.1-sim · น้ำหนัก · Threshold · ขั้นต่ำ ไม่เปลี่ยน');

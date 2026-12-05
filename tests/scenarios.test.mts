@@ -69,7 +69,7 @@ for (const s of scenarios) {
 describe('การสาธิต — Scenario 1: สมัครสมาชิกและยืนยันตัวตน');
 C.startScenario('s1', nav);
 check(demo().status === 'running' && demo().activeScenario === 's1', 'เริ่มการสาธิตสมัครสมาชิกและยืนยันตัวตน');
-check(assertStep('').includes('ลงทะเบียนด้วยตนเอง'), '  หน้าเริ่มต้นมีปุ่ม "ลงทะเบียนด้วยตนเอง"');
+check(assertStep('').includes('ทำงานอย่างไร'), '  หน้าเริ่มต้นแนะนำแนวคิด SME Trust (หน้าเกี่ยวกับ SME Trust)');
 go();
 assertStep('');
 assertBlocked();
@@ -327,7 +327,7 @@ check(S.useMerchantStore.getState().items.length === MOCK.seed.merchants().lengt
 integrity('ทุกเรื่อง');
 check(view('/demo/complete/s2').includes('สาธิตครบทุกขั้นแล้ว'), 'ย้อนดูหน้าสรุปของเรื่องที่จบแล้วได้');
 page = view('/demo');
-check(page.includes('ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ') && !page.includes('สรุปภาพรวม SME Trust Platform'), 'หน้า Demo แสดง Demo หลัก (ไม่มีหน้าสรุป Full Journey แล้ว)');
+check(page.includes('เลือกวิธีทดลองใช้งาน') && page.includes('ผู้ประกอบการ') && page.includes('ผู้บริโภค') && !page.includes('สรุปภาพรวม SME Trust Platform'), 'หน้า Demo แสดง 2 ตัวเลือก (ผู้ประกอบการ / ผู้บริโภค)');
 
 // ================================================================ Refresh
 describe('Refresh Browser ระหว่างสาธิต');
@@ -407,9 +407,9 @@ check(JSON.stringify(S.domainStores.map((x) => x.getState().items)) === afterAct
 describe('Pause / Resume / เริ่มใหม่');
 C.startScenario('s1', nav);
 C.pauseDemo();
-check(demo().status === 'paused' && view('/m').length > 0 && view('/demo').includes('สาธิตต่อ'), 'Exit Demo: หยุดไว้และกลับมาสาธิตต่อได้');
+check(demo().status === 'paused' && view('/m').length > 0 && view('/demo').includes('ทำต่อ'), 'Exit Demo: หยุดไว้และกลับมาสาธิตต่อได้');
 C.resumeDemo(nav);
-check(demo().status === 'running' && cur === '/', 'Resume กลับขั้นเดิม');
+check(demo().status === 'running' && cur === '/about', 'Resume กลับขั้นเดิม');
 C.startScenario('s1', nav);
 check(JSON.stringify(S.useMerchantStore.getState().items) === JSON.stringify(MOCK.seed.merchants()) && JSON.stringify(S.useOperatorStore.getState().items) === JSON.stringify(MOCK.seed.operators()), 'Restart Full Journey คืนข้อมูลสาธิตเริ่มต้น (ร้านค้าและบัญชีตรงกับ Seed ทุกรายการ)');
 

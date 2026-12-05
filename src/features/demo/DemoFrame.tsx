@@ -7,7 +7,7 @@ import { Logo } from '@/components/common/Trust';
 import { DemoPanel } from '@/components/layout/DemoPanel';
 
 /** โครงหน้าสำหรับหน้ารวม/สรุปการสาธิต */
-export function DemoFrame({ children, menu = false }: { children: ReactNode; menu?: boolean }) {
+export function DemoFrame({ children, menu = false, tools = false }: { children: ReactNode; menu?: boolean; /** ปุ่ม Demo Mode (สลับบทบาท · รีเซ็ตข้อมูล) — เฉพาะหน้าสำหรับทีมงาน */ tools?: boolean }) {
   const set = useSessionStore((s) => s.set);
   return (
     <div className="min-h-screen bg-bg">
@@ -28,10 +28,12 @@ export function DemoFrame({ children, menu = false }: { children: ReactNode; men
               <Home className="h-4 w-4" />
               หน้าแรก
             </Link>
-            <button onClick={() => set({ demoPanelOpen: true })} className="flex h-10 items-center gap-1.5 rounded-xl border border-secondary/30 bg-secondary-50 px-3 text-sm font-medium text-secondary hover:bg-secondary/10">
-              <FlaskConical className="h-4 w-4" />
-              Demo Mode
-            </button>
+            {tools && (
+              <button onClick={() => set({ demoPanelOpen: true })} className="flex h-10 items-center gap-1.5 rounded-xl border border-secondary/30 bg-secondary-50 px-3 text-sm font-medium text-secondary hover:bg-secondary/10">
+                <FlaskConical className="h-4 w-4" />
+                Demo Mode
+              </button>
+            )}
           </div>
         </div>
       </header>

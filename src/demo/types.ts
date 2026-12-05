@@ -23,8 +23,12 @@ export interface DemoStep {
   title: string;
   instruction: string | ((ctx: DemoCtx) => string);
   tip?: string;
+  /** ผลลัพธ์ที่เกิดขึ้นเมื่อทำขั้นนี้เสร็จ (แสดงให้ผู้ชมเห็นว่าระบบทำอะไร) */
+  result?: string | ((ctx: DemoCtx) => string);
   role: Role;
   route: (ctx: DemoCtx) => string;
+  /** หน้าจอเดียวกันแม้ Query String ต่างกัน (เช่น หน้าค้นหาที่เปลี่ยนคำค้น/ตัวกรอง/หน้า) — ไม่แสดงปุ่ม "กลับไปหน้าจอของขั้นนี้" */
+  anyQuery?: boolean;
   /** เหตุผลของการเปลี่ยนบทบาท เมื่อเข้าสู่ขั้นนี้จากบทบาทอื่น (แสดงใน Role Transition) */
   transition?: string;
   /** ป้ายปุ่มถัดไป (CTA) เมื่ออยู่ที่ขั้นนี้ */

@@ -98,7 +98,7 @@ test.describe('AI-02 Complaint Resolution Assistant', () => {
     await page.getByRole('button', { name: 'Clear History' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'ล้างประวัติ' }).click();
     await expect(page.getByText('ยังไม่มีประวัติการวิเคราะห์')).toBeVisible();
-    await open(page, '/demo');
+    await open(page, '/demo/all');
     await openOtherDemos(page);
     await page.getByRole('button', { name: 'รีเซ็ตข้อมูลสาธิตทั้งหมด' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'รีเซ็ตข้อมูล' }).click();

@@ -3,7 +3,7 @@
  * ทุก Business Action ทำด้วยการคลิกในหน้าจอ (Demo Controller ใช้เพียงเปลี่ยนขั้น)
  */
 import type { Page } from '@playwright/test';
-import { confirm, demoState, expect, expectBlocked, expectStep, next, panel, store } from './helpers';
+import { confirm, demoState, expect, expectBlocked, expectStep, isDesktop, next, nextBtn, panel, store } from './helpers';
 
 const main = (page: Page) => page.locator('main');
 const mainBtn = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
@@ -325,9 +325,12 @@ export async function playS8(page: Page) {
 
 // ---------------- Demo หลัก (ใช้ร่วมกันระหว่างเดสก์ท็อปและมือถือ) ----------------
 
-/** ขั้น 1–5: เลือก Shopee → ร้าน "Official" (ตามคำแนะนำ) → ยืนยันนำเข้า → อยู่ที่ขั้น 6 (ทบทวนข้อมูลที่นำเข้า) — เริ่มที่ขั้น 1 แล้ว */
+/** ขั้น 1–5: ประเภทผู้ประกอบการ "คนไทย" → เชื่อม Marketplace → Shopee → ร้าน "Official" (ตามคำแนะนำ) → ยืนยันนำเข้า → อยู่ที่ขั้น 6 (ทบทวนข้อมูลที่นำเข้า) — เริ่มที่ขั้น 1 แล้ว */
 export async function connectAndImport(page: Page) {
   const m = page.locator('main');
+  await expect(page).toHaveURL(/\/m\/register-shop$/);
+  await m.locator('[data-operator-type="thai"]').click();
+  await expect(m.getByTestId('unique-id-guide')).toContainText('เลขประจำตัวประชาชน 13 หลัก');
   await next(page);
   await m.getByRole('button', { name: /A\. เชื่อมต่อร้านค้าจาก Marketplace/ }).click();
   await expect(page).toHaveURL(/\/m\/register-shop\/marketplace$/);
@@ -360,4 +363,125 @@ export async function review9aToSubmitStep(page: Page) {
   await m.getByRole('button', { name: 'ถัดไป', exact: true }).click();
   await next(page);
   await expectStep(page, 8);
+}
+
+// ---------------- ผู้บริโภค (ใช้ร่วมกันระหว่างเดสก์ท็อปและมือถือ) ----------------
+
+const summary = (page: Page) => main(page).getByTestId('results-summary');
+const cards = (page: Page) => main(page).getByTestId('search-results').locator('a[href*="/shop/"]');
+/** อ่านจำนวนรายการ ช่วงที่แสดง และหน้าจากข้อความสรุปผลการค้นหา */
+async function readSummary(page: Page) {
+  let m: RegExpMatchArray | null = null;
+  // อ่านและแยกค่าในครั้งเดียว (ข้อความระหว่างโหลดคือ "กำลังค้นหา..." — รอจนแสดงผลจริง)
+  await expect.poll(async () => !!(m = (await summary(page).innerText()).match(/พบ (\d+) ร้าน · แสดง (\d+)–(\d+) · หน้า (\d+)\/(\d+)/)), { timeout: 15_000 }).toBe(true);
+  const [, total, from, to, pg, pages] = m!.map(Number);
+  return { total, from, to, page: pg, pages };
+}
+/** รอให้ URL สะท้อนเงื่อนไขใหม่ก่อนอ่านผล (Router เปลี่ยนหน้าแบบ Transition — ข้อความเดิมอาจยังแสดงชั่วขณะ) */
+const urlHas = (page: Page, re: RegExp) => expect(page).toHaveURL(re);
+
+/**
+ * การสาธิตผู้บริโภค ตั้งแต่เลือก "ผู้บริโภค" บนหน้าเลือกวิธีทดลองใช้งานจนจบ
+ * ค้นหาด้วยชื่อ → ตัวกรองหมวดหมู่/จังหวัด (ข้อมูลจริง) → Empty State → แบ่งหน้า → เลือกร้าน → Trust Band/Badge → จบการสาธิต
+ * onPage: ตรวจเพิ่มเติมในแต่ละหน้าจอ (เช่น Layout บนมือถือ)
+ */
+export async function playConsumer(page: Page, onPage: (where: string) => Promise<void> = async () => {}) {
+  const PAGE_SIZE = 6;
+  await page.getByTestId('choose-consumer').click();
+  await expect.poll(async () => (await demoState(page)).activeScenario).toBe('c1');
+  await expectStep(page, 1);
+  await expect(page).toHaveURL(/\/check$/);
+  await onPage('ขั้น 1 ค้นหาร้านค้า');
+  await expect(nextBtn(page)).toBeDisabled();
+
+  // 1. ค้นหาด้วยชื่อร้านค้า
+  await main(page).getByLabel('ค้นหาร้านค้า').fill('ผ้า');
+  await mainBtn(page, 'ค้นหา').click();
+  await expect(summary(page)).toContainText('ผลการค้นหา "ผ้า"');
+  expect(await cards(page).count()).toBeGreaterThan(0);
+  for (const t of await cards(page).allInnerTexts()) expect(t).toMatch(/ผ้า/);
+  await next(page);
+  await expectStep(page, 2);
+  await expect(page).toHaveURL(/\/check\?q=/);
+
+  // 2. ตัวกรอง — ไม่พบ (Empty State) → ล้าง → หมวดหมู่ → จังหวัด (ทุกการ์ดตรงเงื่อนไข)
+  const category = main(page).getByLabel('หมวดสินค้า');
+  const province = main(page).getByLabel('จังหวัด');
+  await category.selectOption('ความงามและสุขภาพ');
+  await expect(main(page).getByTestId('search-empty')).toBeVisible();
+  await expect(main(page).getByTestId('search-empty')).toContainText('ไม่พบข้อมูล');
+  await main(page).getByTestId('clear-search').click();
+  await urlHas(page, /\/check$/);
+  await category.selectOption('ความงามและสุขภาพ');
+  await urlHas(page, /\?cat=[^&]+$/);
+  const byCat = await readSummary(page);
+  expect(byCat.total).toBeGreaterThan(1);
+  for (const t of await cards(page).allInnerTexts()) expect(t).toContain('ความงามและสุขภาพ');
+  await province.selectOption('กรุงเทพมหานคร');
+  await urlHas(page, /prov=/);
+  const byProv = await readSummary(page);
+  expect(byProv.total).toBeLessThanOrEqual(byCat.total);
+  for (const t of await cards(page).allInnerTexts()) expect(t).toContain('กรุงเทพมหานคร');
+  await onPage('ขั้น 2 ตัวกรอง');
+  await next(page);
+  await expectStep(page, 3);
+
+  // 3. แบ่งหน้า — จำนวน ช่วงรายการ หน้าปัจจุบัน · เปลี่ยนตัวกรองแล้วกลับหน้าแรก
+  await main(page).getByTestId('clear-search').click();
+  await urlHas(page, /\/check$/);
+  const p1 = await readSummary(page);
+  expect(p1.pages).toBe(Math.ceil(p1.total / PAGE_SIZE));
+  expect(p1.pages).toBeGreaterThan(1);
+  expect([p1.from, p1.to, p1.page]).toEqual([1, Math.min(PAGE_SIZE, p1.total), 1]);
+  await expect(cards(page)).toHaveCount(Math.min(PAGE_SIZE, p1.total));
+  const pager = main(page).getByTestId('pagination');
+  await expect(pager.getByRole('button', { name: 'หน้าก่อนหน้า' })).toBeDisabled();
+  await pager.getByRole('button', { name: 'หน้า 2', exact: true }).click();
+  await urlHas(page, /page=2/);
+  const p2 = await readSummary(page);
+  expect([p2.from, p2.to, p2.page]).toEqual([PAGE_SIZE + 1, Math.min(2 * PAGE_SIZE, p1.total), 2]);
+  await expect(pager.getByRole('button', { name: 'หน้า 2', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/page=2/);
+  await province.selectOption('กรุงเทพมหานคร');
+  await urlHas(page, /prov=/);
+  await expect(page).not.toHaveURL(/page=/);
+  expect((await readSummary(page)).page).toBe(1);
+  await main(page).getByTestId('clear-search').click();
+  await urlHas(page, /\/check$/);
+  await pager.getByRole('button', { name: 'หน้าถัดไป' }).click();
+  await urlHas(page, /page=2/);
+  expect((await readSummary(page)).page).toBe(2);
+  // หน้าค้นหาที่เปลี่ยนเงื่อนไขยังเป็นหน้าจอของขั้นนี้ — ไม่แสดงปุ่มกลับหน้าจอ (ซึ่งจะล้างผลการค้นหา)
+  if (isDesktop(page)) await expect(panel(page).getByRole('button', { name: 'กลับไปหน้าจอของขั้นนี้' })).toHaveCount(0);
+  await onPage('ขั้น 3 แบ่งหน้า');
+  await next(page);
+  await expectStep(page, 4);
+
+  // 4. เลือกร้านค้าจากผลการค้นหา
+  const first = cards(page).first();
+  const href = (await first.getAttribute('href'))!;
+  const shopId = href.split('/shop/')[1];
+  const shopName = (await first.locator('p').first().innerText()).trim();
+  await first.click();
+  await expect(page).toHaveURL(new RegExp(`/shop/${shopId}$`));
+  await next(page);
+  await expectStep(page, 5);
+
+  // 5. ข้อมูลร้านและความน่าเชื่อถือ — ตามข้อมูลจริงของระบบ · ไม่แสดงเลขเอกสาร
+  await expect(main(page).getByRole('heading', { name: shopName }).first()).toBeVisible();
+  const badge = (await store<{ merchantId: string; status: string; band: string }>(page, 'assessment-badges')).find((b) => b.merchantId === shopId);
+  if (badge) {
+    await expect(main(page).getByTestId('public-badge')).toHaveAttribute('data-status', badge.status);
+    if (isDesktop(page)) await expect(panel(page).getByTestId('step-result')).toContainText(shopName);
+  }
+  expect(await main(page).innerText()).not.toMatch(/\b\d{13}\b|\d-\d{4}-\d{5}-\d{2}-\d/);
+  await onPage('ขั้น 5 ข้อมูลร้านค้า');
+  await expect(nextBtn(page)).toBeEnabled();
+  await nextBtn(page).click();
+  await expect(page).toHaveURL(/\/demo\/complete\/c1$/);
+  await expect(page.getByText('สาธิตครบทุกขั้นแล้ว', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'จบการสาธิต' }).click();
+  await expect(page).toHaveURL(/\/demo$/);
+  expect((await demoState(page)).activeScenario).toBeFalsy();
+  return { shopId, badge };
 }

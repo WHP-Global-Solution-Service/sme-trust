@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Info, Link2, LayoutGrid, Lightbulb, Lock, Pause, Repeat, TrendingUp, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Info, LayoutGrid, Lightbulb, Lock, Pause, Repeat, TrendingUp, Undo2, X } from 'lucide-react';
 import { STEP_BENEFIT } from '@/demo/benefits';
 import type { Role } from '@/types';
 import { domainStores, useSessionStore, confirmDialog, toast } from '@/stores';
 import { useAiWorkspaceStore } from '@/stores/aiWorkspace';
 import { useDemoStore } from '@/stores/demo';
-import { findScenario, stepInstruction, trackOf } from '@/mock/scenarios';
+import { findScenario, stepInstruction } from '@/mock/scenarios';
 import { ROLE_LABEL } from '@/constants/labels';
 import { activeScenario, back, gateState, livePath, next, pauseDemo, restartScenario, returnToStep, startScenario, stepRoute } from '@/demo/controller';
 import { Modal } from '@/components/common/Modal';
@@ -48,20 +48,11 @@ export function DemoController({ aboveBottomNav = false }: { aboveBottomNav?: bo
   // จึงรอให้หน้าปลายทาง Render เสร็จก่อน (URL จริง = ตำแหน่งที่ React แสดง) — ไม่ใช้ Timer
   const routing = livePath(here) !== here;
   const routeReady = () => livePath(here) === here; // ตรวจตอนกด (กดซ้ำเร็วก่อนหน้าจอ Render ใหม่)
-  const onRoute = role === step.role && here === stepRoute(step);
+  const target = stepRoute(step);
+  const onRoute = role === step.role && (here === target || (!!step.anyQuery && here?.split('?')[0] === target.split('?')[0]));
   const isLast = i === sc.steps.length - 1;
   const pct = Math.round(((i + 1) / sc.steps.length) * 100);
   const nextLabel = step.nextLabel ?? (isLast ? 'จบการสาธิต' : 'ถัดไป');
-  // รหัสร้านค้าและคำขอที่ทุกขั้นใช้ร่วมกัน (แสดงว่าเป็นร้านเดียวกันตลอดการสาธิต)
-  const ids = trackOf(sc) === 'v2'
-    ? ([
-        ['Merchant', d.current.merchantId],
-        ['Connection', d.current.connectionId],
-        ['Assessment', d.current.assessmentId],
-        ['Application', d.current.applicationId],
-        ['Certificate', d.current.certId],
-      ].filter(([, v]) => !!v) as [string, string][])
-    : [];
 
   const doNext = (confirmed = false) => {
     if (!routeReady()) return;
@@ -137,16 +128,6 @@ export function DemoController({ aboveBottomNav = false }: { aboveBottomNav?: bo
           </span>
         </p>
       )}
-      {ids.length > 0 && (
-        <div className="flex flex-wrap gap-1" data-demo="context" aria-label="บริบทที่ส่งต่อ">
-          <Link2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-soft" />
-          {ids.map(([k, v]) => (
-            <span key={k} className="rounded-md bg-bg px-1.5 py-0.5 text-[11px] text-ink-soft">
-              {k} <b className="font-mono text-ink">{v}</b>
-            </span>
-          ))}
-        </div>
-      )}
       {sc.caseNote && (
         <p className="flex gap-1.5 rounded-lg bg-info-50 px-2.5 py-2 text-xs text-[#1d4ab8]">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -171,7 +152,19 @@ export function DemoController({ aboveBottomNav = false }: { aboveBottomNav?: bo
           <h3 className="text-base font-bold leading-snug text-ink">
             {i + 1}. {step.title}
           </h3>
-          <p className="text-sm leading-relaxed text-ink">{stepInstruction(step.instruction, d.current)}</p>
+          <p className="text-sm leading-relaxed text-ink" data-testid="step-instruction">
+            <b>สิ่งที่ต้องทำ: </b>
+            {stepInstruction(step.instruction, d.current)}
+          </p>
+          {step.result && (
+            <p className="flex gap-2 rounded-xl bg-primary-50 p-3 text-sm text-ink" data-testid="step-result">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>
+                <b>ผลลัพธ์: </b>
+                {stepInstruction(step.result, d.current)}
+              </span>
+            </p>
+          )}
           {STEP_BENEFIT[step.id] && (
             <p className="flex gap-2 rounded-xl bg-success-50 p-3 text-sm text-ink" data-testid="step-benefit">
               <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-success" />
@@ -185,7 +178,7 @@ export function DemoController({ aboveBottomNav = false }: { aboveBottomNav?: bo
             <p className="flex gap-2 rounded-xl bg-warning-50 p-3 text-sm text-[#7a4705]">
               <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <b>ประเด็นนำเสนอ: </b>
+                <b>สิ่งที่ควรสังเกต: </b>
                 {step.tip}
               </span>
             </p>

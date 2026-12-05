@@ -1,7 +1,7 @@
 import { useState, type ReactNode, Suspense } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PageLoading } from '@/routes/PageLoading';
-import { Bell, FlaskConical, LogOut, Menu, Lock, MonitorSmartphone, X } from 'lucide-react';
+import { Bell, FlaskConical, LayoutGrid, LogOut, Menu, Lock, MonitorSmartphone, X } from 'lucide-react';
 import { getLastDevice, isEmbedded, previewUrl } from '@/utils/devicePreview';
 import type { Role } from '@/types';
 import { useSessionStore } from '@/stores';
@@ -53,6 +53,8 @@ export function AppShell() {
   const loc = useLocation();
   const embedded = isEmbedded();
   const demoActive = useDemoActive();
+  /** ระหว่างสาธิต: ซ่อนเมนูทั้งหมด (Sidebar · เมนูล่าง · ปุ่มเครื่องมือ) เหลือเฉพาะตัวควบคุมการสาธิต เพื่อไม่ให้ผู้ใช้ต้องค้นหาเมนูเองหรือหลุดออกจาก Demo */
+  const focus = demoActive;
   const conf = NAV[role];
   const mobileItems = [...conf.items, ...(conf.extra?.items ?? [])].filter((i) => i.mobile).slice(0, 4);
 
@@ -63,7 +65,7 @@ export function AppShell() {
       </div>
       <div className="lg:flex">
         {/* Sidebar (Desktop) */}
-        <aside className="sticky top-[28px] hidden h-[calc(100vh-28px)] w-64 shrink-0 flex-col border-r border-line bg-white lg:flex">
+        <aside className={cn('sticky top-[28px] hidden h-[calc(100vh-28px)] w-64 shrink-0 flex-col border-r border-line bg-white', !focus && 'lg:flex')}>
           <div className="px-5 py-4">
             <Link to={roleHome[role]}>
               <Logo />
@@ -94,50 +96,65 @@ export function AppShell() {
         <div className={cn('min-w-0 flex-1', demoActive && DEMO_INSET)}>
           {/* Topbar */}
           <header className="sticky top-[28px] z-20 flex h-14 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6">
-            <Link to={roleHome[role]} className="lg:hidden">
-              <Logo compact />
-            </Link>
-            <div className="hidden min-w-0 flex-1 lg:block">
-              <p className="truncate text-sm text-ink-soft">
-                SME Trust Platform · <span className="font-medium text-ink">{ROLE_LABEL[role]}</span>
-              </p>
-            </div>
-            <div className="ml-auto flex items-center gap-1.5">
-              <Link to={notifPath[role]} className="relative grid h-10 w-10 place-items-center rounded-xl text-ink-soft hover:bg-bg" aria-label={`การแจ้งเตือน ${unread} รายการที่ยังไม่อ่าน`}>
-                <Bell className="h-5 w-5" />
-                {unread > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold text-white">{unread}</span>}
-              </Link>
-              {!embedded && (
-                <button
-                  onClick={() => nav(previewUrl(getLastDevice() ?? 'phone', loc.pathname + loc.search))}
-                  className="hidden h-10 items-center gap-1.5 rounded-xl px-3 text-sm text-ink-soft hover:bg-bg md:flex"
-                  title="จำลองหน้าจอ โทรศัพท์ / iPad / โน้ตบุ๊ก"
-                >
-                  <MonitorSmartphone className="h-4 w-4" />
-                  <span className="hidden xl:inline">จำลองหน้าจอ</span>
-                </button>
-              )}
-              <button onClick={() => set({ demoPanelOpen: true })} className="flex h-10 items-center gap-1.5 rounded-xl border border-secondary/30 bg-secondary-50 px-3 text-sm font-medium text-secondary hover:bg-secondary/10">
-                <FlaskConical className="h-4 w-4" />
-                <span className="hidden sm:inline">Demo Mode</span>
-                <span className="sm:hidden">Demo</span>
-              </button>
-              {role === 'merchant' && loggedIn && (
-                <button
-                  onClick={() => {
-                    set({ merchantLoggedIn: false });
-                    nav('/login');
-                  }}
-                  className="hidden h-10 items-center gap-1.5 rounded-xl px-3 text-sm text-ink-soft hover:bg-bg sm:flex"
-                >
-                  <LogOut className="h-4 w-4" />
-                  ออกจากระบบ
-                </button>
-              )}
-              <button onClick={() => setMenu(true)} className="grid h-10 w-10 place-items-center rounded-xl text-ink hover:bg-bg lg:hidden" aria-label="เมนู">
-                <Menu className="h-5 w-5" />
-              </button>
-            </div>
+            {focus ? (
+              <>
+                <Logo compact />
+                <p className="min-w-0 truncate text-sm text-ink-soft" data-testid="demo-focus-header">
+                  โหมดสาธิต · <span className="font-medium text-ink">{ROLE_LABEL[role]}</span>
+                </p>
+                <Link to="/demo" className="ml-auto flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-ink hover:bg-bg">
+                  <LayoutGrid className="h-4 w-4" />
+                  หน้า Demo
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to={roleHome[role]} className="lg:hidden">
+                  <Logo compact />
+                </Link>
+                <div className="hidden min-w-0 flex-1 lg:block">
+                  <p className="truncate text-sm text-ink-soft">
+                    SME Trust Platform · <span className="font-medium text-ink">{ROLE_LABEL[role]}</span>
+                  </p>
+                </div>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <Link to={notifPath[role]} className="relative grid h-10 w-10 place-items-center rounded-xl text-ink-soft hover:bg-bg" aria-label={`การแจ้งเตือน ${unread} รายการที่ยังไม่อ่าน`}>
+                    <Bell className="h-5 w-5" />
+                    {unread > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-[10px] font-bold text-white">{unread}</span>}
+                  </Link>
+                  {!embedded && (
+                    <button
+                      onClick={() => nav(previewUrl(getLastDevice() ?? 'phone', loc.pathname + loc.search))}
+                      className="hidden h-10 items-center gap-1.5 rounded-xl px-3 text-sm text-ink-soft hover:bg-bg md:flex"
+                      title="จำลองหน้าจอ โทรศัพท์ / iPad / โน้ตบุ๊ก"
+                    >
+                      <MonitorSmartphone className="h-4 w-4" />
+                      <span className="hidden xl:inline">จำลองหน้าจอ</span>
+                    </button>
+                  )}
+                  <button onClick={() => set({ demoPanelOpen: true })} className="flex h-10 items-center gap-1.5 rounded-xl border border-secondary/30 bg-secondary-50 px-3 text-sm font-medium text-secondary hover:bg-secondary/10">
+                    <FlaskConical className="h-4 w-4" />
+                    <span className="hidden sm:inline">Demo Mode</span>
+                    <span className="sm:hidden">Demo</span>
+                  </button>
+                  {role === 'merchant' && loggedIn && (
+                    <button
+                      onClick={() => {
+                        set({ merchantLoggedIn: false });
+                        nav('/login');
+                      }}
+                      className="hidden h-10 items-center gap-1.5 rounded-xl px-3 text-sm text-ink-soft hover:bg-bg sm:flex"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      ออกจากระบบ
+                    </button>
+                  )}
+                  <button onClick={() => setMenu(true)} className="grid h-10 w-10 place-items-center rounded-xl text-ink hover:bg-bg lg:hidden" aria-label="เมนู">
+                    <Menu className="h-5 w-5" />
+                  </button>
+                </div>
+              </>
+            )}
           </header>
 
           <main className={cn('mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 lg:pb-12', demoActive ? 'pb-48' : 'pb-28')}>
@@ -149,7 +166,7 @@ export function AppShell() {
       </div>
 
       {/* Bottom navigation (Mobile/Tablet) */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white lg:hidden" aria-label="เมนูหลัก">
+      <nav className={cn('pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white lg:hidden', focus && 'hidden')} aria-label="เมนูหลัก">
         <div className="mx-auto grid max-w-lg grid-cols-5">
           {mobileItems.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => cn('flex h-16 flex-col items-center justify-center gap-1 text-xs', isActive ? 'text-primary' : 'text-ink-soft')}>
@@ -165,7 +182,7 @@ export function AppShell() {
       </nav>
 
       {/* Mobile full menu */}
-      {menu && (
+      {menu && !focus && (
         <div className="fixed inset-0 z-50 bg-ink/30 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] animate-slideUp overflow-y-auto rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
@@ -202,7 +219,7 @@ export function AppShell() {
       )}
 
       <DemoPanel />
-      <DemoController aboveBottomNav />
+      <DemoController aboveBottomNav={!focus} />
     </div>
   );
 }

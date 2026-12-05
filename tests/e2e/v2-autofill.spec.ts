@@ -45,7 +45,7 @@ test('ร้านใหม่: Marketplace → อนุญาต (จำลอ
 
   // ทางเข้า: A (Marketplace) / B (ลงทะเบียนด้วยตนเอง — ค่าเริ่มต้น)
   await open(page, '/m/register-shop');
-  await expect(main(page).getByText('B. ลงทะเบียนด้วยตนเอง')).toBeVisible();
+  await expect(main(page).getByText('B. กรอกข้อมูลด้วยตนเอง')).toBeVisible();
   await main(page).getByRole('button', { name: /A\. เชื่อมต่อร้านค้าจาก Marketplace/ }).click();
   await expect(page).toHaveURL(/\/m\/register-shop\/marketplace$/);
 

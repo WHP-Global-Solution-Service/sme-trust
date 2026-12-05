@@ -5,7 +5,7 @@ import { PageLoading } from './PageLoading';
 import { AppShell, RoleGate } from '@/components/layout/AppShell';
 import type { Role } from '@/types';
 
-import WelcomePage from '@/features/onboarding/WelcomePage';
+import DemoChooserPage from '@/features/demo/DemoChooserPage';
 const RegisterPage = lazyPage(() => import('@/features/onboarding/RegisterPage'));
 const LoginPage = lazyPage(() => import('@/features/auth/LoginPage'));
 const KycPage = lazyPage(() => import('@/features/onboarding/KycPage'));
@@ -64,6 +64,7 @@ const AutomationPolicyPage = lazyPage(() => import('@/features/automation/pages/
 const OfficerProfileChangeDetail = lazyPage(() => import('@/features/profile-change/pages/OfficerProfileChangeDetail'));
 const MerchantProfileChanges = lazyPage(() => import('@/features/profile-change/pages/MerchantProfileChanges'));
 const DemoScenariosPage = lazyPage(() => import('@/features/demo/DemoScenariosPage'));
+const WelcomePage = lazyPage(() => import('@/features/onboarding/WelcomePage'));
 const DemoCompletePage = lazyPage(() => import('@/features/demo/DemoCompletePage'));
 const AIAssistantHome = lazyPage(() => import('@/features/ai-assistant/pages/AIAssistantHome'));
 const AdvertisingChecker = lazyPage(() => import('@/features/ai-assistant/pages/AdvertisingChecker'));
@@ -88,11 +89,15 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading />}>
     <Routes>
-      <Route path="/" element={<WelcomePage />} />
+      {/* Web Demo: หน้าแรกแสดงเพียง 2 ตัวเลือก (ผู้ประกอบการ / ผู้บริโภค) · หน้าแนะนำระบบย้ายไป /about */}
+      <Route path="/" element={<DemoChooserPage />} />
+      <Route path="/about" element={<WelcomePage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/preview" element={<DevicePreview />} />
-      <Route path="/demo" element={<DemoScenariosPage />} />
+      <Route path="/demo" element={<DemoChooserPage />} />
+      {/* ฟังก์ชันทั้งหมดของระบบ (กรณีพิเศษ · ผลลัพธ์โดยตรง · ฟังก์ชันอื่น) — สำหรับทีมงาน ไม่แสดงในหน้า Demo หลัก */}
+      <Route path="/demo/all" element={<DemoScenariosPage />} />
       <Route path="/demo/complete/:id" element={<DemoCompletePage />} />
       {/* หน้าสรุป Full Journey เดิม — ยกเลิกแล้ว (ใช้หน้าจบการสาธิตแทน) */}
       <Route path="/demo/overview" element={<Navigate to="/demo" replace />} />

@@ -41,7 +41,7 @@ test('หน้าแรก /sme-trust/ เป็น SME Trust v2: Asset ทั�
   expect(icon).toBe('/sme-trust/favicon.svg');
   expect((await page.request.get(icon!)).status()).toBe(200);
   // หน้า Demo: Demo หลักเส้นเดียว · กรณีพิเศษ · ฟังก์ชันอื่นพับไว้ (ไม่มี Full Journey)
-  await page.goto('demo');
+  await page.goto('demo/all');
   await expect(page.getByTestId('main-cta')).toHaveText('ทดลองใช้งาน SME Trust ตั้งแต่ต้นจนจบ');
   await expect(page.getByTestId('case-card')).toHaveCount(3);
   await openOtherDemos(page);
@@ -113,9 +113,9 @@ test('ผู้ที่เคยเปิด v1: ข้อมูลเก่า
   await expect(page.getByText('ร้านกาแฟดอยสูง').first()).toBeVisible();
   await expect(page.getByText('ร้านจากเวอร์ชันเดิม')).toHaveCount(0);
   // เริ่ม Demo หลัก → เขียนเฉพาะ smetrust:v2:*
-  await page.goto('demo');
+  await page.goto('demo/all');
   await page.getByTestId('main-cta').click();
-  await expect(page).toHaveURL(/\/sme-trust\/m$/);
+  await expect(page).toHaveURL(/\/sme-trust\/m\/register-shop$/);
   const after = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
   expect(Object.keys(after).some((k) => k.startsWith('smetrust:v2:demo'))).toBe(true);
   for (const [k, v] of Object.entries(legacy)) expect(after[k], `${k} ต้องคงเดิม`).toBe(v);

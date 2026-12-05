@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 import { confirm, expect, fresh, open, store, test } from './helpers';
 
+/** แผง Demo Mode (สลับบทบาท · รีเซ็ตข้อมูล) — เปิดจากหน้าเกี่ยวกับ SME Trust (หน้าแรกของ Web Demo ไม่มีเครื่องมือนี้) */
 async function switchRole(page: Page, label: string) {
+  if (!(await page.getByRole('button', { name: /Demo Mode|^Demo$/ }).first().isVisible().catch(() => false))) await open(page, '/about');
   await page.getByRole('button', { name: /Demo Mode|^Demo$/ }).first().click();
   await page.getByRole('button', { name: label, exact: true }).click();
 }
