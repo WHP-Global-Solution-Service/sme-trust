@@ -46,6 +46,9 @@ test('ผู้ประกอบการ: ประเภทผู้ประ
   await expect(panel(page)).not.toContainText(/Merchant M-|Application APP-|Connection /);
   await expect(panel(page).getByTestId('step-instruction')).toContainText('สิ่งที่ต้องทำ');
   await expect(panel(page).getByTestId('step-result')).toContainText('ผลลัพธ์');
+  // ขั้นเลือกประเภท/วิธีกรอกข้อมูล: มีปุ่มถัดไปเพียงที่แถบสาธิต — แบบฟอร์มไม่มีปุ่มที่พาออกนอกเส้นทาง
+  await expect(m.getByTestId('guided-entry-note')).toBeVisible();
+  for (const name of ['ถัดไป', 'ยกเลิก', 'เติมข้อมูลตัวอย่าง', 'บันทึกฉบับร่าง']) await expect(m.getByRole('button', { name, exact: true })).toHaveCount(0);
   // ต้องเลือกประเภทก่อนไปต่อ · เอกสารยืนยันตัวตนตามประเภท · ไม่ใช้เป็นรหัสร้าน · ไม่ต้องกรอกเลขจริง
   await expect(nextBtn(page)).toBeDisabled();
   const guide = m.getByTestId('unique-id-guide');

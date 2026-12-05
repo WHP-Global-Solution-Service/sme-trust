@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { reportDemo } from '@/stores/demo';
+import { reportDemo, useDemoStore } from '@/stores/demo';
+import { MERCHANT_DEMO_ID } from '@/demo/main';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -135,6 +136,10 @@ function RegisterShopWizard() {
   const { register, handleSubmit, trigger, watch, setValue, getValues, reset, control, formState: { errors, isDirty } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: initial ? (() => { const { docs: _d, importSource: _s, draftId: _i, ...rest } = initial; return { ...defaults, ...rest }; })() : defaults });
   const channels = useFieldArray({ control, name: 'channels' });
   const bt = watch('businessType');
+  /** การสาธิตผู้ประกอบการ ขั้นเลือกประเภทและวิธีกรอกข้อมูล: ใช้ปุ่มของแถบสาธิตเท่านั้น
+   *  (ซ่อนปุ่มเดินหน้า/ยกเลิก/เติมข้อมูลตัวอย่างของแบบฟอร์ม ซึ่งพาออกนอกเส้นทางสาธิต) — นอกการสาธิตทำงานเหมือนเดิม */
+  const demoRun = useDemoStore((d) => d.status === 'running' && d.activeScenario === MERCHANT_DEMO_ID);
+  const guidedEntry = demoRun && step === 0 && !importSource;
   const opType = operatorTypeOf({ businessType: bt, identityDocType: watch('identityDocType') });
   /** เลือกประเภทผู้ประกอบการ → ตั้งรูปแบบธุรกิจและประเภทเอกสารของแบบฟอร์มเดิม (ไม่เก็บเลขเอกสาร) */
   const chooseOperatorType = (t: OperatorType) => {
@@ -332,7 +337,7 @@ function RegisterShopWizard() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title="ลงทะเบียนร้านค้า" subtitle="ข้อมูลจะใช้เพื่อการตรวจสอบในระบบสาธิตเท่านั้น" back={{ to: '/m', label: 'หน้าหลัก' }} />
       <Stepper steps={STEPS} current={step} />
-      {step < 5 && (
+      {step < 5 && !guidedEntry && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-secondary/40 bg-secondary-50/50 px-3 py-2">
           <p className="flex items-center gap-1.5 text-sm text-secondary">
             <FlaskConical className="h-4 w-4" />
@@ -655,7 +660,12 @@ function RegisterShopWizard() {
         )}
       </Card>
 
-      {step < 6 && (
+      {guidedEntry && (
+        <p className="mt-4 rounded-xl bg-primary-50 px-4 py-3 text-sm text-ink" data-testid="guided-entry-note">
+          เลือกประเภทผู้ประกอบการและวิธีกรอกข้อมูลด้านบน แล้วกด <b>ถัดไป</b> ที่แถบควบคุมการสาธิต
+        </p>
+      )}
+      {step < 6 && !guidedEntry && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => (step === 0 ? nav('/m') : setStep(step - 1))}>
             {step === 0 ? 'ยกเลิก' : 'ย้อนกลับ'}
